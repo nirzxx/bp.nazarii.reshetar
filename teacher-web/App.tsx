@@ -1,0 +1,182 @@
+import React from 'react';
+import { NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { View, Text, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
+import { AuthProvider, useAuth } from 'src/store/AuthContext';
+import { ThemeProvider } from 'src/styles/ThemeProvider';
+import TeacherAdminScreen from 'src/web/teacher/admin/TeacherAdminScreen';
+import LessonEditScreen from 'src/web/teacher/admin/LessonEditScreen';
+import TeacherQuizEditScreen from 'src/screens/teacher/QuizEditScreen';
+
+const Stack = createNativeStackNavigator();
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <ThemeProvider>
+        <NavigationContainer>
+          <AppNavigator />
+        </NavigationContainer>
+      </ThemeProvider>
+    </AuthProvider>
+  );
+}
+
+function AppNavigator() {
+  const { isLoggedIn, role } = useAuth();
+
+  return (
+    <Stack.Navigator>
+      {!isLoggedIn ? (
+        <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
+      ) : role !== 'teacher' ? (
+        <Stack.Screen name="AccessDenied" component={AccessDeniedScreen} options={{ title: 'Access denied' }} />
+      ) : (
+        <>
+          <Stack.Screen name="TeacherAdmin" component={TeacherAdminScreen} options={{ headerShown: false }} />
+          <Stack.Screen name="EditLesson" component={LessonEditScreen} options={{ title: 'Edit lesson' }} />
+          <Stack.Screen name="EditQuiz" component={TeacherQuizEditScreen} options={{ title: 'Edit quiz' }} />
+        </>
+      )}
+    </Stack.Navigator>
+  );
+}
+
+function AccessDeniedScreen() {
+  return (
+    <View style={styles.container}>
+      <View style={styles.card}>
+        <Text style={styles.title}>Access denied</Text>
+        <Text style={styles.subtitle}>Please log in with a teacher account.</Text>
+      </View>
+    </View>
+  );
+}
+
+function LoginScreen() {
+  const { login } = useAuth();
+  const [username, setUsername] = React.useState('');
+  const [password, setPassword] = React.useState('');
+  const [error, setError] = React.useState<string | null>(null);
+  const [loading, setLoading] = React.useState(false);
+
+  const handleLogin = async () => {
+    try {
+      setError(null);
+      setLoading(true);
+      await login(username, password);
+    } catch (e: any) {
+      setError(e.message || 'Login failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <View style={styles.container}>
+      <View style={styles.card}>
+        <Text style={styles.title}>Tech E-Learn</Text>
+        <Text style={styles.subtitle}>Teacher web login</Text>
+
+        <TextInput
+          placeholder="Username"
+          value={username}
+          onChangeText={setUsername}
+          style={styles.input}
+          autoCapitalize="none"
+        />
+
+        <TextInput
+          placeholder="Password"
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+          style={styles.input}
+        />
+
+        {error && <Text style={styles.error}>{error}</Text>}
+
+        <TouchableOpacity
+          style={[styles.button, loading && styles.buttonDisabled]}
+          onPress={handleLogin}
+          disabled={loading}
+        >
+          <Text style={styles.buttonText}>{loading ? 'Logging in...' : 'Login'}</Text>
+        </TouchableOpacity>
+
+        <View style={styles.hint}>
+          <Text style={styles.hintText}>Demo account: teacher1/teacher123</Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#F2F2F7',
+    padding: 20,
+  },
+  card: {
+    width: '100%',
+    maxWidth: 420,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 12,
+    padding: 24,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 8,
+    elevation: 4,
+  },
+  title: {
+    fontSize: 28,
+    fontWeight: 'bold',
+    textAlign: 'center',
+    marginBottom: 8,
+    color: '#333',
+  },
+  subtitle: {
+    fontSize: 16,
+    textAlign: 'center',
+    marginBottom: 24,
+    color: '#666',
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: '#ddd',
+    borderRadius: 8,
+    padding: 12,
+    marginBottom: 16,
+    fontSize: 16,
+  },
+  button: {
+    backgroundColor: '#007AFF',
+    borderRadius: 8,
+    padding: 14,
+    alignItems: 'center',
+    marginTop: 8,
+  },
+  buttonDisabled: {
+    backgroundColor: '#999',
+  },
+  buttonText: {
+    color: '#fff',
+    fontSize: 16,
+  },
+  error: {
+    color: '#D93025',
+    marginBottom: 12,
+    textAlign: 'center',
+  },
+  hint: {
+    marginTop: 16,
+  },
+  hintText: {
+    color: '#666',
+    textAlign: 'center',
+  },
+});

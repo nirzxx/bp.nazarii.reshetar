@@ -1,0 +1,62 @@
+# Environment variables (ВАЖНО: не commit паролі!)
+.env
+.env.local
+.env.production
+.env.*.local
+server/.env
+server/.env.local
+server/.env.production
+
+# Dependencies
+node_modules/
+npm-debug.log
+yarn-error.log
+pnpm-debug.log
+lerna-debug.log
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*.swn
+.DS_Store
+*.code-workspace
+
+# Build outputs
+dist/
+build/
+.next/
+out/
+
+# Testing
+coverage/
+.nyc_output/
+
+# Docker
+docker-compose.override.yml
+.dockerignore
+
+# OS
+Thumbs.db
+.AppleDouble
+.LSOverride
+
+# Локальна база даних (для docker volumes)
+postgres_data/
+ldap_data/
+ldap_config/
+
+# Backup файли
+*.backup
+*.bak
+*.sql
+
+# Google Cloud
+google-cloud-credentials.json
+service-account-key.json
+*.p12
+
+# Сессії
+.session
+session.json
