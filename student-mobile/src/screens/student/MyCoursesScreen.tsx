@@ -1,24 +1,31 @@
 import React from 'react';
-import { View, FlatList, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, FlatList, Text, StyleSheet } from 'react-native';
 import { useAuth } from 'src/store/AuthContext';
+import { useLanguage } from 'src/store/LanguageContext';
 import { CourseItem } from 'src/components/CourseItem';
-
-const API_URL = 'http://localhost:4000';
+import { getEnrolledCourses } from 'src/services/api';
+import { ROUTES } from 'src/types/navigation';
+import { logFail, logSuccess } from 'src/utils/actionLogger';
 
 export default function MyCoursesScreen({ navigation }: any) {
-  const { username } = useAuth();
+  const { userId } = useAuth();
+  const { t } = useLanguage();
   const [courses, setCourses] = React.useState<any[]>([]);
 
   React.useEffect(() => {
     (async () => {
-      if (!username) return;
-      const res = await fetch(`${API_URL}/enrollments/${username}`);
-      const data = await res.json();
-      setCourses(data);
+      if (!userId) return;
+      try {
+        const data = await getEnrolledCourses(userId);
+        setCourses(data);
+        logSuccess('LOAD_MY_COURSES');
+      } catch (error) {
+        logFail('LOAD_MY_COURSES');
+      }
     })();
-  }, [username]);
+  }, [userId]);
 
-  if (!username) return <Text style={styles.info}>Not logged in</Text>;
+  if (!userId) return <Text style={styles.info}>{t('myCoursesNotLoggedIn')}</Text>;
 
   return (
     <View style={{ flex: 1 }}>
@@ -26,9 +33,9 @@ export default function MyCoursesScreen({ navigation }: any) {
         data={courses}
         keyExtractor={item => item.id}
         renderItem={({ item }) => (
-          <CourseItem course={item} onPress={() => navigation.navigate('CourseDetail', { id: item.id })} />
+          <CourseItem course={item} onPress={() => navigation.navigate(ROUTES.COURSE_DETAILS, { courseId: item.id })} />
         )}
-        ListEmptyComponent={<Text style={styles.info}>No enrolled courses.</Text>}
+        ListEmptyComponent={<Text style={styles.info}>{t('myCoursesEmpty')}</Text>}
       />
     </View>
   );

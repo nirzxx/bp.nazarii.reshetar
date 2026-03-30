@@ -7,13 +7,16 @@ import {
   SafeAreaView,
   TouchableOpacity,
   Alert,
-  Dimensions,
   ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from 'src/styles/theme';
-import { getQuiz } from 'src/store/quizzes';
+import { getQuiz, getAttemptStatusByUserId, submitAttemptByUserId } from 'src/store/quizzes';
+import { markLessonCompletedByUserId } from 'src/services/api';
+import { ROUTES } from 'src/types/navigation';
 import { Quiz } from 'src/types/Quiz';
+import { useAuth } from 'src/store/AuthContext';
+import { useLanguage } from 'src/store/LanguageContext';
 
 type QuizScreenProps = {
   navigation: any;
@@ -22,12 +25,16 @@ type QuizScreenProps = {
 
 export default function QuizScreen({ navigation, route }: QuizScreenProps) {
   const { quizId, lessonId, courseId, moduleId } = route.params;
+  const { userId } = useAuth();
+  const { t } = useLanguage();
   const [quiz, setQuiz] = React.useState<Quiz | null>(null);
   const [loading, setLoading] = React.useState(true);
+  const [submitting, setSubmitting] = React.useState(false);
   const [currentQuestionIndex, setCurrentQuestionIndex] = React.useState(0);
   const [selectedAnswers, setSelectedAnswers] = React.useState<{ [key: number]: number }>({});
   const [showResult, setShowResult] = React.useState(false);
   const [score, setScore] = React.useState(0);
+  const [alreadyCompleted, setAlreadyCompleted] = React.useState(false);
 
   React.useEffect(() => {
     const loadQuiz = async () => {
@@ -36,21 +43,30 @@ export default function QuizScreen({ navigation, route }: QuizScreenProps) {
         const data = await getQuiz(quizId);
         console.log('📝 Quiz loaded:', data);
         setQuiz(data);
+
+        if (userId) {
+          const status = await getAttemptStatusByUserId(Number(quizId), userId);
+          if (status.completed) {
+            setAlreadyCompleted(true);
+            setScore(status.score || 0);
+            setShowResult(true);
+          }
+        }
       } catch (err) {
         console.error('Error loading quiz:', err);
-        Alert.alert('Error', 'Failed to load quiz');
+        Alert.alert(t('commonOk'), t('quizFailedLoad'));
       } finally {
         setLoading(false);
       }
     };
     loadQuiz();
-  }, [quizId]);
+  }, [quizId, t, userId]);
 
   // useLayoutEffect must come before all returns
   React.useLayoutEffect(() => {
     if (quiz) {
       navigation.setOptions({
-        title: quiz.title || 'Quiz',
+        title: quiz.title || t('quizTitle'),
         headerRight: () => (
           <View style={styles.questionIndicator}>
             <Text style={styles.indicatorText}>
@@ -60,13 +76,13 @@ export default function QuizScreen({ navigation, route }: QuizScreenProps) {
         ),
       });
     }
-  }, [navigation, currentQuestionIndex, showResult, quiz]);
+  }, [navigation, currentQuestionIndex, showResult, quiz, t]);
 
   if (loading) {
     return (
       <View style={styles.centerContainer}>
         <ActivityIndicator size="large" color={theme.colors.primary} />
-        <Text style={styles.loadingText}>Loading quiz...</Text>
+        <Text style={styles.loadingText}>{t('quizLoading')}</Text>
       </View>
     );
   }
@@ -74,10 +90,9 @@ export default function QuizScreen({ navigation, route }: QuizScreenProps) {
   if (!quiz || !quiz.questions || quiz.questions.length === 0) {
     return (
       <View style={styles.centerContainer}>
-        <Text style={styles.emptyIcon}>📝</Text>
-        <Text style={styles.emptyText}>Quiz not found or has no questions</Text>
+        <Text style={styles.emptyText}>{t('quizNotFound')}</Text>
         <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-          <Text style={styles.backButtonText}>Back</Text>
+          <Text style={styles.backButtonText}>{t('quizBack')}</Text>
         </TouchableOpacity>
       </View>
     );
@@ -92,16 +107,16 @@ export default function QuizScreen({ navigation, route }: QuizScreenProps) {
     });
   };
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (!selectedAnswers[currentQuestion.id]) {
-      Alert.alert('Attention', 'Please select an answer');
+      Alert.alert(t('quizAttentionTitle'), t('quizSelectAnswer'));
       return;
     }
 
     if (currentQuestionIndex < quiz.questions.length - 1) {
       setCurrentQuestionIndex(currentQuestionIndex + 1);
     } else {
-      calculateScore();
+      await submitQuiz();
     }
   };
 
@@ -114,8 +129,42 @@ export default function QuizScreen({ navigation, route }: QuizScreenProps) {
         correct++;
       }
     });
-    setScore(correct);
-    setShowResult(true);
+    return correct;
+  };
+
+  const submitQuiz = async () => {
+    if (!quiz || !userId) {
+      Alert.alert(t('commonOk'), t('quizUserNotAuth'));
+      return;
+    }
+
+    try {
+      setSubmitting(true);
+      const localScore = calculateScore();
+      const payload = quiz.questions.map((question) => ({
+        questionId: question.id,
+        answerId: selectedAnswers[question.id] ?? null,
+      }));
+
+      const result = await submitAttemptByUserId(Number(quiz.id), userId, payload);
+      
+      setScore(result.score ?? localScore);
+      setShowResult(true);
+    } catch (err: any) {
+      const message = err?.message || t('quizSubmitFailed');
+      if (message.includes('already completed')) {
+        const status = await getAttemptStatusByUserId(Number(quiz.id), userId);
+        if (status.completed) {
+          setAlreadyCompleted(true);
+          setScore(status.score || 0);
+          setShowResult(true);
+          return;
+        }
+      }
+      Alert.alert(t('commonOk'), message);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleRetry = () => {
@@ -125,13 +174,21 @@ export default function QuizScreen({ navigation, route }: QuizScreenProps) {
     setScore(0);
   };
 
-  const handleComplete = () => {
+  const handleComplete = async () => {
     const percentage = Math.round((score / quiz!.questions.length) * 100);
     const passed = percentage >= 70;
     
     if (passed) {
+      if (userId && lessonId) {
+        try {
+          await markLessonCompletedByUserId(lessonId, userId);
+        } catch (error) {
+          console.error('Failed to persist lesson completion:', error);
+        }
+      }
+
       // Lesson is completed only if quiz is passed
-      navigation.navigate('Lesson', {
+      navigation.navigate(ROUTES.LESSON, {
         courseId,
         moduleId,
         lessonId,
@@ -141,7 +198,7 @@ export default function QuizScreen({ navigation, route }: QuizScreenProps) {
       });
     } else {
       // If failed, just return to lesson without marking as complete
-      navigation.navigate('Lesson', {
+      navigation.navigate(ROUTES.LESSON, {
         courseId,
         moduleId,
         lessonId,
@@ -160,41 +217,31 @@ export default function QuizScreen({ navigation, route }: QuizScreenProps) {
       <SafeAreaView style={styles.container}>
         <ScrollView contentContainerStyle={styles.resultContainer}>
           <View style={[styles.resultCard, passed ? styles.passedCard : styles.failedCard]}>
-            <Text style={styles.resultIcon}>{passed ? '🎉' : '📚'}</Text>
             <Text style={styles.resultTitle}>
-              {passed ? 'Congratulations!' : 'Try again'}
+              {alreadyCompleted ? t('quizAlreadyCompleted') : passed ? t('quizCongrats') : t('quizTryAgain')}
             </Text>
             <View style={styles.scoreDisplay}>
-              <Text style={styles.scoreValue}>{percentage}%</Text>
               <Text style={styles.scoreLabel}>
-                {score} of {quiz!.questions.length} correct answers
+                {score} of {quiz!.questions.length}
               </Text>
+              <Text style={styles.scoreValue}>{percentage}%</Text>
             </View>
 
             {passed && (
               <View style={styles.passedMessage}>
-                <Text style={styles.passedText}>You passed the quiz!</Text>
-              </View>
-            )}
-
-            {!passed && (
-              <View style={styles.failedMessage}>
-                <Ionicons name="alert-circle" size={32} color="#FF6B6B" />
-                <Text style={styles.failedText}>
-                  You need 70% to pass
-                </Text>
+                <Text style={styles.passedText}>{t('quizPassed')}</Text>
               </View>
             )}
 
             <View style={styles.resultActions}>
-              {!passed && (
+              {!passed && !alreadyCompleted && (
                 <TouchableOpacity
                   style={styles.retryButton}
                   onPress={handleRetry}
                   activeOpacity={0.8}
                 >
                   <Ionicons name="refresh" size={20} color={theme.colors.background} />
-                  <Text style={styles.retryButtonText}>Try again</Text>
+                  <Text style={styles.retryButtonText}>{t('quizRetry')}</Text>
                 </TouchableOpacity>
               )}
 
@@ -209,45 +256,12 @@ export default function QuizScreen({ navigation, route }: QuizScreenProps) {
                   color={passed ? theme.colors.background : theme.colors.primary}
                 />
                 <Text style={[styles.completeButtonText, !passed && styles.secondaryButtonText]}>
-                  {passed ? 'Finish' : 'Go back'}
+                  {passed ? t('quizFinish') : t('quizGoBack')}
                 </Text>
               </TouchableOpacity>
             </View>
           </View>
 
-          {!passed && (
-            <View style={styles.reviewSection}>
-              <Text style={styles.reviewTitle}>Answer review</Text>
-              {quiz!.questions.map((question, index) => {
-                const selectedAnswerId = selectedAnswers[question.id];
-                const selectedAnswer = question.answers.find(ans => ans.id === selectedAnswerId);
-                const isCorrect = selectedAnswer?.is_correct;
-
-                return (
-                  <View key={question.id} style={styles.reviewItem}>
-                    <View style={[styles.reviewNumber, isCorrect ? styles.correctReview : styles.incorrectReview]}>
-                      <Text style={styles.reviewNumberText}>
-                        {isCorrect ? '✓' : '✗'}
-                      </Text>
-                    </View>
-                    <View style={styles.reviewContent}>
-                      <Text style={styles.reviewQuestion}>
-                        {index + 1}. {question.text}
-                      </Text>
-                      <Text style={[styles.reviewAnswer, isCorrect ? styles.correctAnswer : styles.incorrectAnswer]}>
-                        Your answer: {selectedAnswer?.text}
-                      </Text>
-                      {!isCorrect && (
-                        <Text style={styles.correctAnswerHint}>
-                          Correct answer: {question.answers.find(ans => ans.is_correct)?.text}
-                        </Text>
-                      )}
-                    </View>
-                  </View>
-                );
-              })}
-            </View>
-          )}
         </ScrollView>
       </SafeAreaView>
     );
@@ -267,8 +281,12 @@ export default function QuizScreen({ navigation, route }: QuizScreenProps) {
 
         <View style={styles.questionCard}>
           <View style={styles.questionHeader}>
-            <Text style={styles.questionNumber}>Question {currentQuestionIndex + 1}</Text>
-            <Text style={styles.questionTotal}>of {quiz!.questions.length}</Text>
+            <Text style={styles.questionNumber}>
+              {t('quizQuestionLabel').replace('{number}', String(currentQuestionIndex + 1))}
+            </Text>
+            <Text style={styles.questionTotal}>
+              {t('quizOfTotal').replace('{total}', String(quiz!.questions.length))}
+            </Text>
           </View>
 
           <Text style={styles.questionText}>{currentQuestion.text}</Text>
@@ -303,14 +321,21 @@ export default function QuizScreen({ navigation, route }: QuizScreenProps) {
         </View>
 
         <TouchableOpacity
-          style={styles.nextButton}
+          style={[styles.nextButton, submitting && styles.nextButtonDisabled]}
           onPress={handleNext}
+          disabled={submitting}
           activeOpacity={0.8}
         >
-          <Text style={styles.nextButtonText}>
-            {currentQuestionIndex === quiz!.questions.length - 1 ? 'Finish' : 'Next'}
-          </Text>
-          <Ionicons name="arrow-forward" size={20} color={theme.colors.background} />
+          {submitting ? (
+            <ActivityIndicator size="small" color={theme.colors.background} />
+          ) : (
+            <>
+              <Text style={styles.nextButtonText}>
+                {currentQuestionIndex === quiz!.questions.length - 1 ? t('quizFinish') : t('quizNext')}
+              </Text>
+              <Ionicons name="arrow-forward" size={20} color={theme.colors.background} />
+            </>
+          )}
         </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
@@ -333,10 +358,6 @@ const styles = StyleSheet.create({
     marginTop: theme.spacing.md,
     fontSize: theme.typography.body.fontSize,
     color: theme.colors.textSecondary,
-  },
-  emptyIcon: {
-    fontSize: 64,
-    marginBottom: theme.spacing.md,
   },
   emptyText: {
     fontSize: theme.typography.h3.fontSize,
@@ -454,6 +475,9 @@ const styles = StyleSheet.create({
     gap: theme.spacing.sm,
     ...theme.shadows.md,
   },
+  nextButtonDisabled: {
+    opacity: 0.7,
+  },
   nextButtonText: {
     fontSize: theme.typography.body.fontSize,
     fontWeight: '600',
@@ -479,10 +503,6 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: '#FF6B6B',
   },
-  resultIcon: {
-    fontSize: 64,
-    marginBottom: theme.spacing.lg,
-  },
   resultTitle: {
     fontSize: theme.typography.h2.fontSize,
     fontWeight: '700',
@@ -494,14 +514,14 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.xl,
   },
   scoreValue: {
-    fontSize: 48,
-    fontWeight: '700',
-    color: theme.colors.primary,
-  },
-  scoreLabel: {
     fontSize: theme.typography.body.fontSize,
     color: theme.colors.textSecondary,
     marginTop: theme.spacing.sm,
+  },
+  scoreLabel: {
+    fontSize: 48,
+    fontWeight: '700',
+    color: theme.colors.primary,
   },
   passedMessage: {
     alignItems: 'center',
@@ -512,17 +532,6 @@ const styles = StyleSheet.create({
     color: theme.colors.primary,
     marginTop: theme.spacing.sm,
     fontWeight: '600',
-  },
-  failedMessage: {
-    alignItems: 'center',
-    marginBottom: theme.spacing.lg,
-  },
-  failedText: {
-    fontSize: theme.typography.body.fontSize,
-    color: '#FF6B6B',
-    marginTop: theme.spacing.sm,
-    fontWeight: '600',
-    textAlign: 'center',
   },
   resultActions: {
     width: '100%',
@@ -563,63 +572,6 @@ const styles = StyleSheet.create({
   },
   secondaryButtonText: {
     color: theme.colors.primary,
-  },
-  reviewSection: {
-    marginTop: theme.spacing.lg,
-  },
-  reviewTitle: {
-    fontSize: theme.typography.h3.fontSize,
-    fontWeight: '600',
-    color: theme.colors.textPrimary,
-    marginBottom: theme.spacing.md,
-  },
-  reviewItem: {
-    flexDirection: 'row',
-    marginBottom: theme.spacing.lg,
-    alignItems: 'flex-start',
-  },
-  reviewNumber: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: theme.spacing.md,
-  },
-  correctReview: {
-    backgroundColor: `${theme.colors.primary}30`,
-  },
-  incorrectReview: {
-    backgroundColor: '#FF6B6B30',
-  },
-  reviewNumberText: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: theme.colors.primary,
-  },
-  reviewContent: {
-    flex: 1,
-  },
-  reviewQuestion: {
-    fontSize: theme.typography.body.fontSize,
-    fontWeight: '600',
-    color: theme.colors.textPrimary,
-    marginBottom: theme.spacing.sm,
-  },
-  reviewAnswer: {
-    fontSize: theme.typography.bodySmall.fontSize,
-    marginBottom: theme.spacing.xs,
-  },
-  correctAnswer: {
-    color: theme.colors.primary,
-  },
-  incorrectAnswer: {
-    color: '#FF6B6B',
-  },
-  correctAnswerHint: {
-    fontSize: theme.typography.caption.fontSize,
-    color: theme.colors.primary,
-    fontStyle: 'italic',
   },
   questionIndicator: {
     paddingRight: theme.spacing.lg,

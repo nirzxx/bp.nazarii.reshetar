@@ -7,7 +7,6 @@ import {
   SafeAreaView,
   ScrollView,
   Dimensions,
-  TouchableOpacity,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { theme } from 'src/styles/theme';
@@ -16,6 +15,8 @@ import { ContinueLearningCard } from 'src/components/ContinueLearningCard';
 import { CourseColumn, CourseColumnItem } from 'src/components/CourseColumn';
 import { getEnrolledCourses } from 'src/services/api';
 import { useAuth } from 'src/store/AuthContext';
+import { useLanguage } from 'src/store/LanguageContext';
+import { ROUTES } from 'src/types/navigation';
 
 type Course = {
   id: string;
@@ -36,7 +37,8 @@ const { width } = Dimensions.get('window');
 const columnSnapInterval = width * 0.85 + theme.spacing.lg;
 
 export default function HomeScreen({ navigation }: any) {
-  const { fullName, username } = useAuth();
+  const { fullName, email, userId } = useAuth();
+  const { t } = useLanguage();
   const [courses, setCourses] = React.useState<Course[]>([]);
   const [stats, setStats] = React.useState({
     totalEnrolled: 0,
@@ -47,32 +49,34 @@ export default function HomeScreen({ navigation }: any) {
   useFocusEffect(
     useCallback(() => {
       loadCourses();
-    }, [username])
+    }, [userId])
   );
 
   const loadCourses = async () => {
     try {
-      if (!username) {
+      if (!userId) {
         setCourses([]);
         setStats({ totalEnrolled: 0, inProgress: 0, completed: 0 });
         return;
       }
-      const data = await getEnrolledCourses(username);
+      const data = await getEnrolledCourses(userId);
+
       const formattedCourses: Course[] = data.map((c: any) => ({
         id: String(c.id),
         title: c.title,
         description: c.description,
-        progress: 0,
+        progress: Number(c.progress ?? 0),
         teacher: 'Teacher',
-        lessonsCount: c.lessons?.length || 0,
+        lessonsCount: Number(c.lessons_count ?? c.lessons?.length ?? 0),
       }));
+
       setCourses(formattedCourses);
       
       // Calculate stats
       setStats({
         totalEnrolled: formattedCourses.length,
         inProgress: formattedCourses.filter(c => c.progress > 0 && c.progress < 1).length,
-        completed: formattedCourses.filter(c => c.progress === 1).length,
+        completed: formattedCourses.filter(c => c.progress >= 1).length,
       });
     } catch (error) {
       console.error('Error loading courses:', error);
@@ -80,7 +84,7 @@ export default function HomeScreen({ navigation }: any) {
   };
 
   const getStatus = (progress: number): CourseColumnItem['status'] => {
-    if (progress === 1) return 'completed';
+    if (progress >= 1) return 'completed';
     if (progress > 0) return 'in-progress';
     return 'not-started';
   };
@@ -131,24 +135,24 @@ export default function HomeScreen({ navigation }: any) {
   );
 
   const completedCourses = useMemo(
-    () => courses.filter(c => c.progress === 1),
+    () => courses.filter(c => c.progress >= 1),
     [courses]
   );
 
   const sections = [
-    { id: 'continue', title: 'Continue learning', data: continueCourses },
-    { id: 'in-progress', title: 'In progress', data: inProgressCourses },
-    { id: 'not-started', title: 'Not started', data: notStartedCourses },
-    { id: 'completed', title: 'Completed', data: completedCourses },
+    { id: 'continue', title: t('sectionContinue'), data: continueCourses },
+    { id: 'in-progress', title: t('sectionInProgress'), data: inProgressCourses },
+    { id: 'not-started', title: t('sectionNotStarted'), data: notStartedCourses },
+    { id: 'completed', title: t('sectionCompleted'), data: completedCourses },
   ];
 
   const handleContinue = () => {
     if (continueCourses.length === 0) return;
-    navigation.navigate('CourseDetails', { courseId: continueCourses[0].id });
+    navigation.navigate(ROUTES.COURSE_DETAILS, { courseId: continueCourses[0].id });
   };
 
   const handleCoursePress = (courseId: string) => {
-    navigation.navigate('CourseDetails', { courseId });
+    navigation.navigate(ROUTES.COURSE_DETAILS, { courseId });
   };
 
   return (
@@ -161,29 +165,29 @@ export default function HomeScreen({ navigation }: any) {
         >
           {/* Header */}
           <View style={styles.header}>
-            <Text style={styles.greeting}>Hi, {fullName || username}! 👋</Text>
-            <Text style={styles.subtitle}>Keep learning and growing</Text>
+            <Text style={styles.greeting}>{t('homeGreeting')}, {fullName || email || 'Student'}!</Text>
+            <Text style={styles.subtitle}>{t('homeSubtitle')}</Text>
           </View>
 
           {/* Stats Cards */}
           <View style={styles.statsContainer}>
             <StatCard
               icon="📚"
-              label="Enrolled"
+              label={t('statEnrolled')}
               value={stats.totalEnrolled}
               color="#4F46E5"
             />
             <StatCard
               icon="🔥"
-              label="In Progress"
+              label={t('statInProgress')}
               value={stats.inProgress}
               color="#F59E0B"
             />
             <StatCard
               icon="✅"
-              label="Completed"
+              label={t('statCompleted')}
               value={stats.completed}
-              color="#10B981"
+              color="#FACC15"
             />
           </View>
 

@@ -2,13 +2,13 @@
 
 export type ThemeMode = 'light' | 'dark';
 
-// Premium dark palette (deep blue / purple with yellow-green accent)
+// Premium dark palette (deep blue / purple with yellow accent)
 const premiumDarkColors = {
   primary: '#FACC15',
   primaryDark: '#EAB308',
   primaryLight: '#FACC1533',
-  secondary: '#22C55E',
-  success: '#22C55E',
+  secondary: '#FACC15',
+  success: '#FACC15',
   error: '#EF4444',
   errorLight: '#EF444422',
   warning: '#F59E0B',
@@ -17,6 +17,7 @@ const premiumDarkColors = {
   backgroundSecondary: '#0F173A',
   backgroundTertiary: '#141B4D',
   surface: '#121A3A',
+  surfaceVariant: '#18234A',
   surfaceSecondary: '#0F1730',
   text: '#E2E8F0',
   textPrimary: '#F8FAFC',
@@ -30,6 +31,9 @@ const premiumDarkColors = {
   gradientMid: '#0F173A',
   gradientEnd: '#141B4D',
 };
+
+const darkColors = { ...premiumDarkColors };
+const lightColors = { ...premiumDarkColors };
 
 let currentMode: ThemeMode = 'dark';
 export const theme = {

@@ -11,14 +11,14 @@ type Props = {
 
 export const TopBar: React.FC<Props> = ({ title, onLogout }) => {
   const { mode, setMode } = useThemeMode();
-  const { username } = useAuth();
+  const { email, fullName } = useAuth();
   const isDark = mode === 'dark';
 
   return (
     <View style={styles.bar}>
       <Text style={styles.title}>{title || 'Teacher Panel'}</Text>
       <View style={styles.actions}>
-        <Text style={styles.user}>{username || 'Teacher'}</Text>
+        <Text style={styles.user}>{fullName || email || 'Teacher'}</Text>
         <Pressable style={styles.toggle} onPress={() => setMode(isDark ? 'light' : 'dark')}>
           <Text style={styles.toggleText}>{isDark ? 'Light' : 'Dark'}</Text>
         </Pressable>

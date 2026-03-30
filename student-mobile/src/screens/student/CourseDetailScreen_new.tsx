@@ -9,7 +9,7 @@ const API_URL = 'http://localhost:4000';
 
 export default function CourseDetailScreen({ route, navigation }: any) {
   const { id } = route.params;
-  const { username } = useAuth();
+  const { userId } = useAuth();
   const [course, setCourse] = React.useState<any | null>(null);
   const [enrolled, setEnrolled] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
@@ -27,7 +27,7 @@ export default function CourseDetailScreen({ route, navigation }: any) {
         const data = await getCourse(id);
         setCourse(data);
 
-        const res = await fetch(`${API_URL}/enrollments/${username}/${id}`);
+        const res = await fetch(`${API_URL}/enrollments/user/${userId}/${id}`);
         const enrollData = await res.json();
         setEnrolled(enrollData.enrolled);
 
@@ -46,7 +46,7 @@ export default function CourseDetailScreen({ route, navigation }: any) {
         setFetching(false);
       }
     })();
-  }, [id, username]);
+  }, [id, userId]);
 
   const handleEnroll = async () => {
     try {
@@ -80,7 +80,7 @@ export default function CourseDetailScreen({ route, navigation }: any) {
       const res = await fetch(`${API_URL}/enrollments`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, courseId: id, password: coursePassword }),
+        body: JSON.stringify({ userId, courseId: id, password: coursePassword }),
       });
       
       const data = await res.json();
@@ -650,3 +650,4 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   },
 });
+

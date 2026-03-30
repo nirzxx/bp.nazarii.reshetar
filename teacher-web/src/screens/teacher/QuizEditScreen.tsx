@@ -1,9 +1,11 @@
 import React from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Alert, Platform, Animated, ActivityIndicator } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { getQuiz, updateQuiz, deleteQuiz, addQuestion, patchQuestion, removeQuestion, addAnswer, patchAnswer, removeAnswer } from 'src/store/quizzes';
 import { Quiz, Question, Answer } from 'src/types/Quiz';
 import { theme } from 'src/styles/theme';
 import { useResponsive, getResponsiveContainerStyle } from 'src/styles/responsive';
+import { getApiUrl } from 'src/services/api';
 
 // Simple debounce for auto-save
 const useDebounce = (value: any, delay: number) => {
@@ -27,6 +29,14 @@ export default function QuizEditScreen({ route, navigation }: any) {
   const opacityAnim = React.useRef(new Animated.Value(1)).current;
   const debouncedQuiz = useDebounce(quiz, 800); // Auto-save on changes
   const responsive = useResponsive();
+
+  const invalidQuestionNumbers = React.useMemo(() => {
+    if (!quiz) return [] as number[];
+    return quiz.questions
+      .map((question, index) => ({ question, number: index + 1 }))
+      .filter(({ question }) => !(question.answers || []).some((answer) => answer.is_correct))
+      .map(({ number }) => number);
+  }, [quiz]);
 
   const loadQuiz = React.useCallback(async () => {
     const data = await getQuiz(quizId);
@@ -61,6 +71,14 @@ export default function QuizEditScreen({ route, navigation }: any) {
   }, [debouncedQuiz]);
 
   const handleSaveTitle = async () => {
+    if (invalidQuestionNumbers.length > 0) {
+      Alert.alert(
+        'Validation error',
+        `Each question must have at least one correct answer. Check question(s): ${invalidQuestionNumbers.join(', ')}`
+      );
+      return;
+    }
+
     try {
       console.log('[QuizEdit] Save started', { quizId });
       setIsSaving(true);
@@ -90,6 +108,10 @@ export default function QuizEditScreen({ route, navigation }: any) {
 
   const handleAddQuestion = async () => {
     const created = await addQuestion(quizId, '');
+    if (!created?.id) {
+      Alert.alert('Error', `Failed to create question. API: ${getApiUrl()}`);
+      return;
+    }
     await Promise.all([
       addAnswer(created.id, '', false),
       addAnswer(created.id, '', false),
@@ -213,15 +235,16 @@ export default function QuizEditScreen({ route, navigation }: any) {
   return (
     <View style={styles.screen}>
       <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.topBarBtn}>
-          <Text style={styles.topBarBtnText}>✕</Text>
+        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+          <Ionicons name="arrow-back" size={18} color={theme.colors.primary} />
+          <Text style={styles.backText}>Back</Text>
         </TouchableOpacity>
         <TouchableOpacity
           onPress={handleSaveTitle}
-          disabled={isSaving}
-          style={styles.topBarBtn}
+          disabled={isSaving || invalidQuestionNumbers.length > 0}
+          style={[styles.saveBtn, (isSaving || invalidQuestionNumbers.length > 0) && styles.saveBtnDisabled]}
         >
-          <Text style={styles.topBarBtnText}>✓</Text>
+          {isSaving ? <ActivityIndicator color={theme.colors.background} size="small" /> : <Text style={styles.saveBtnText}>Save</Text>}
         </TouchableOpacity>
       </View>
       <ScrollView 
@@ -264,7 +287,13 @@ export default function QuizEditScreen({ route, navigation }: any) {
 
         <View style={styles.questionsGrid}>
           {quiz.questions.map((question, qIdx) => (
-            <View key={question.id} style={styles.questionCard}>
+            <View
+              key={question.id}
+              style={[
+                styles.questionCard,
+                invalidQuestionNumbers.includes(qIdx + 1) && styles.questionCardInvalid,
+              ]}
+            >
               <View style={styles.questionHeader}>
                 <View style={styles.questionBadge}>
                   <Text style={styles.questionBadgeText}>{qIdx + 1}</Text>
@@ -314,6 +343,10 @@ export default function QuizEditScreen({ route, navigation }: any) {
 
                 {/* Adding answers is hidden - always 4 */}
               </View>
+
+              {invalidQuestionNumbers.includes(qIdx + 1) && (
+                <Text style={styles.validationHint}>Select at least one correct answer.</Text>
+              )}
             </View>
           ))}
 
@@ -346,12 +379,33 @@ const styles = StyleSheet.create<any>({
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
   },
-  topBarBtn: {
-    padding: theme.spacing.sm,
+  backBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.xs,
+    paddingVertical: theme.spacing.xs,
+    paddingHorizontal: theme.spacing.sm,
   },
-  topBarBtnText: {
+  backText: {
+    ...theme.typography.body,
     color: theme.colors.primary,
-    fontSize: 18,
+    fontWeight: '600',
+  },
+  saveBtn: {
+    backgroundColor: theme.colors.primary,
+    borderRadius: theme.borderRadius.sm,
+    paddingVertical: theme.spacing.xs,
+    paddingHorizontal: theme.spacing.md,
+    minWidth: 72,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  saveBtnDisabled: {
+    opacity: 0.7,
+  },
+  saveBtnText: {
+    ...theme.typography.body,
+    color: theme.colors.background,
     fontWeight: '700',
   },
   scrollView: {
@@ -518,6 +572,17 @@ const styles = StyleSheet.create<any>({
     borderRadius: 4,
     padding: theme.spacing.lg,
     ...theme.shadows.md,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  questionCardInvalid: {
+    borderColor: theme.colors.error,
+  },
+  validationHint: {
+    ...theme.typography.caption,
+    color: theme.colors.error,
+    marginTop: theme.spacing.sm,
+    fontWeight: '600',
   },
   questionHeader: {
     flexDirection: 'row',

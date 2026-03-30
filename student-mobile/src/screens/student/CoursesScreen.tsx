@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -14,6 +14,8 @@ import { ScreenContainer } from 'src/components/ScreenContainer';
 import { CourseColumn, CourseColumnItem } from 'src/components/CourseColumn';
 import { getEnrolledCourses } from 'src/services/api';
 import { useAuth } from 'src/store/AuthContext';
+import { useLanguage } from 'src/store/LanguageContext';
+import { ROUTES } from 'src/types/navigation';
 
 type Course = {
   id: string;
@@ -31,35 +33,34 @@ type TeacherColumn = {
 };
 
 export default function CoursesScreen({ navigation }: any) {
-  const { username } = useAuth();
+  const { userId } = useAuth();
+  const { t } = useLanguage();
   const { width } = useWindowDimensions();
   const columnWidth = width - theme.spacing.lg * 2;
   const columnSnapInterval = columnWidth + theme.spacing.lg;
-  const [filterStatus, setFilterStatus] = useState<'all' | 'in-progress' | 'completed'>(
-    'all'
-  );
+  const [filterStatus] = useState<'all' | 'in-progress' | 'completed'>('all');
   const [enrolledCourses, setEnrolledCourses] = useState<Course[]>([]);
 
   useFocusEffect(
     useCallback(() => {
       loadCourses();
-    }, [username])
+    }, [userId])
   );
 
   const loadCourses = async () => {
     try {
-      if (!username) {
+      if (!userId) {
         setEnrolledCourses([]);
         return;
       }
-      const data = await getEnrolledCourses(username);
+      const data = await getEnrolledCourses(userId);
       const formattedCourses: Course[] = data.map((c: any) => ({
         id: String(c.id),
         title: c.title,
         description: c.description,
         progress: 0,
-        teacher: 'Teacher',
-        lessonsCount: c.lessons?.length || 0,
+        teacher: c.teacher || t('teacherDefault'),
+        lessonsCount: Number(c.lessons_count ?? c.lessons?.length ?? 0),
       }));
       setEnrolledCourses(formattedCourses);
     } catch (error) {
@@ -80,7 +81,7 @@ export default function CoursesScreen({ navigation }: any) {
   const buildTeacherColumns = useCallback((courseList: Course[]): TeacherColumn[] => {
     const groups = new Map<string, Course[]>();
     courseList.forEach(course => {
-      const key = course.teacher || 'Teacher';
+      const key = course.teacher || t('teacherDefault');
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key)!.push(course);
     });
@@ -105,7 +106,7 @@ export default function CoursesScreen({ navigation }: any) {
     });
 
     return columns;
-  }, []);
+  }, [t]);
 
   const inProgressCourses = useMemo(
     () => filteredCourses.filter((c) => c.progress > 0 && c.progress < 1),
@@ -123,10 +124,10 @@ export default function CoursesScreen({ navigation }: any) {
   );
 
   const sections = [
-    { id: 'continue', title: 'Continue learning', data: inProgressCourses },
-    { id: 'in-progress', title: 'In progress', data: inProgressCourses },
-    { id: 'not-started', title: 'Not started', data: notStartedCourses },
-    { id: 'completed', title: 'Completed', data: completedCourses },
+    { id: 'continue', title: t('coursesSectionContinue'), data: inProgressCourses },
+    { id: 'in-progress', title: t('coursesSectionInProgress'), data: inProgressCourses },
+    { id: 'not-started', title: t('coursesSectionNotStarted'), data: notStartedCourses },
+    { id: 'completed', title: t('coursesSectionCompleted'), data: completedCourses },
   ];
 
   const visibleSections = useMemo(() => {
@@ -137,7 +138,7 @@ export default function CoursesScreen({ navigation }: any) {
   }, [sections, filterStatus]);
 
   const handleCoursePress = (courseId: string) => {
-    navigation.navigate('CourseDetails', { courseId });
+    navigation.navigate(ROUTES.COURSE_DETAILS, { courseId });
   };
 
   return (
@@ -149,7 +150,7 @@ export default function CoursesScreen({ navigation }: any) {
         >
           {/* Title */}
           <View style={styles.titleSection}>
-            <Text style={styles.title}>My courses</Text>
+            <Text style={styles.title}>{t('coursesMyTitle')}</Text>
           </View>
 
           {visibleSections.map(section => {
@@ -181,12 +182,12 @@ export default function CoursesScreen({ navigation }: any) {
                 />
               </View>
             );
-          })}}
+          })}
 
           {visibleSections.every(section => section.data.length === 0) && (
             <View style={styles.emptyState}>
               <Text style={styles.emptyIcon}>🔍</Text>
-                    <Text style={styles.emptyText}>No courses found</Text>
+                    <Text style={styles.emptyText}>{t('coursesEmptyTitle')}</Text>
             </View>
           )}
 

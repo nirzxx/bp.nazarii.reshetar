@@ -19,9 +19,6 @@
       ],
       "src/*": [
         "src/*"
-      ],
-      "@tech-elearn/shared-types": [
-        "../shared-types/src"
       ]
     },
     "strict": true,
@@ -32,11 +29,6 @@
   "include": [
     "src",
     "app"
-  ],
-  "references": [
-    {
-      "path": "../shared-types/tsconfig.json"
-    }
   ],
   "extends": "expo/tsconfig.base"
 }

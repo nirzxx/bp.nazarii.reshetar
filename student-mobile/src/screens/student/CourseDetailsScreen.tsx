@@ -7,14 +7,21 @@ import {
   SafeAreaView,
   TouchableOpacity,
   ActivityIndicator,
+  TextInput,
+  Alert,
 } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
+import { BlurView } from 'expo-blur';
 import { theme } from 'src/styles/theme';
 import { CourseHeader } from 'src/components/CourseHeader';
 import { LessonItem } from 'src/components/LessonItem';
-import { getCourse } from 'src/services/api';
+import { getCourse, isEnrolled, enrollCourse } from 'src/services/api';
+import { useAuth } from 'src/store/AuthContext';
+import { useLanguage } from 'src/store/LanguageContext';
 import {
   CourseDetailsScreenNavigationProp,
   CourseDetailsScreenRouteProp,
+  ROUTES,
 } from 'src/types/navigation';
 
 type Props = {
@@ -24,28 +31,76 @@ type Props = {
 
 export default function CourseDetailsScreen({ navigation, route }: Props) {
   const { courseId } = route.params;
+  const { userId } = useAuth();
+  const { t } = useLanguage();
   const [loading, setLoading] = React.useState(true);
   const [course, setCourse] = React.useState<any>(null);
   const [error, setError] = React.useState<string | null>(null);
+  const [enrolled, setEnrolled] = React.useState<boolean>(false);
+  const [password, setPassword] = React.useState('');
+  const [enrolling, setEnrolling] = React.useState(false);
+  const [passwordError, setPasswordError] = React.useState('');
 
-  React.useEffect(() => {
-    const loadCourse = async () => {
-      try {
-        setLoading(true);
-        const data = await getCourse(courseId);
-        console.log('📚 Course loaded:', data);
-        console.log('📝 Lessons count:', data?.lessons?.length || 0);
-        console.log('📋 Lessons:', data?.lessons);
-        setCourse(data);
-      } catch (err) {
-        console.error('Error loading course:', err);
-        setError('Failed to load course');
-      } finally {
-        setLoading(false);
+  const loadCourse = React.useCallback(async () => {
+    try {
+      setLoading(true);
+
+      const data = await getCourse(courseId, userId || undefined);
+      setCourse(data);
+
+      if (userId) {
+        const enrollmentCheck = await isEnrolled(userId, courseId);
+        setEnrolled(enrollmentCheck.enrolled);
       }
-    };
-    loadCourse();
-  }, [courseId]);
+    } catch (err) {
+      console.error('Error loading course:', err);
+      setError(t('courseFailedLoad'));
+    } finally {
+      setLoading(false);
+    }
+  }, [courseId, t, userId]);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      loadCourse();
+    }, [loadCourse])
+  );
+
+  const handleEnroll = async () => {
+    if (!userId) {
+      Alert.alert(t('commonOk'), t('courseEnrollNeedLogin'));
+      return;
+    }
+
+    console.log('🔐 Attempting enrollment:', {
+      userId,
+      courseId,
+      courseHasPassword: !!course?.password,
+      providingPassword: !!password
+    });
+
+    try {
+      setEnrolling(true);
+      setPasswordError('');
+      
+      await enrollCourse(userId, courseId, password || undefined);
+      
+      setEnrolled(true);
+      setPassword('');
+      console.log('✅ Enrollment successful');
+      Alert.alert(t('courseEnrollSuccessTitle'), t('courseEnrollSuccessMessage'));
+    } catch (err: any) {
+      console.error('❌ Enrollment error:', err);
+      const errorMsg = err.message || t('courseFailedEnrollDefault');
+      setPasswordError(errorMsg.includes('password') ? t('courseInvalidPassword') : errorMsg);
+      Alert.alert(
+        t('courseEnrollFailedTitle'),
+        errorMsg.includes('password') ? t('courseInvalidCoursePassword') : errorMsg
+      );
+    } finally {
+      setEnrolling(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -59,7 +114,7 @@ export default function CourseDetailsScreen({ navigation, route }: Props) {
     return (
       <View style={styles.centerContainer}>
         <Text style={styles.emptyIcon}>📚</Text>
-        <Text style={styles.emptyText}>{error || 'Course not found'}</Text>
+        <Text style={styles.emptyText}>{error || t('courseNotFound')}</Text>
       </View>
     );
   }
@@ -74,6 +129,7 @@ export default function CourseDetailsScreen({ navigation, route }: Props) {
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        scrollEnabled={enrolled}
       >
         <CourseHeader
           title={course.title}
@@ -82,33 +138,21 @@ export default function CourseDetailsScreen({ navigation, route }: Props) {
         />
 
         <View style={styles.descriptionCard}>
-          <Text style={styles.descriptionTitle}>About the course</Text>
+          <Text style={styles.descriptionTitle}>{t('courseAbout')}</Text>
           <Text style={styles.description}>{course.description}</Text>
         </View>
 
         <View style={styles.statsCard}>
           <View style={styles.statItem}>
             <Text style={styles.statValue}>{totalLessons}</Text>
-            <Text style={styles.statLabel}>Lessons in course</Text>
+            <Text style={styles.statLabel}>{t('courseLessonsInCourse')}</Text>
           </View>
         </View>
 
-        <TouchableOpacity style={styles.startButton} activeOpacity={0.8}>
-          <Text style={styles.startButtonText}>
-            {course.progress && course.progress > 0
-              ? 'Continue learning'
-              : 'Start course'}
-          </Text>
-        </TouchableOpacity>
-
-        <View style={styles.modulesSection}>
-          <Text style={styles.sectionTitle}>Course lessons</Text>
-          <Text style={{ color: '#fff', marginBottom: 10 }}>DEBUG: Lessons count: {lessons.length}</Text>
-          {lessons.length === 0 ? (
-            <Text style={styles.emptyLessonsText}>No lessons yet</Text>
-          ) : (
-            lessons.map((lesson: any, index: number) => {
-              console.log('🎯 Rendering lesson:', index, lesson);
+        {lessons.length > 0 && (
+          <View style={styles.modulesSection}>
+            <Text style={styles.sectionTitle}>{t('courseLessonsTitle')}</Text>
+            {lessons.map((lesson: any, index: number) => {
               return (
                 <LessonItem
                   key={lesson.id}
@@ -116,7 +160,7 @@ export default function CourseDetailsScreen({ navigation, route }: Props) {
                   duration={lesson.duration}
                   completed={lesson.completed || false}
                   onPress={() =>
-                    navigation.navigate('Lesson', {
+                    navigation.navigate(ROUTES.LESSON, {
                       courseId: course.id,
                       moduleId: 'main',
                       lessonId: lesson.id,
@@ -124,10 +168,60 @@ export default function CourseDetailsScreen({ navigation, route }: Props) {
                   }
                 />
               );
-            })
-          )}
-        </View>
+            })}
+          </View>
+        )}
       </ScrollView>
+
+      {/* Enrollment Overlay */}
+      {!enrolled && (
+        <View style={styles.enrollmentOverlay}>
+          <BlurView intensity={80} tint="dark" style={StyleSheet.absoluteFillObject} />
+          <View style={styles.enrollmentCard}>
+            {course.password ? (
+              <>
+                <Text style={styles.enrollmentTitle}>
+                  {t('coursePasswordPrompt')}
+                </Text>
+                
+                <TextInput
+                  style={[styles.passwordInput, passwordError ? styles.passwordInputError : null]}
+                  placeholder={t('coursePasswordPlaceholder')}
+                  placeholderTextColor={theme.colors.textSecondary}
+                  value={password}
+                  onChangeText={(text) => {
+                    setPassword(text);
+                    setPasswordError('');
+                  }}
+                  secureTextEntry
+                  editable={!enrolling}
+                />
+                
+                {passwordError ? (
+                  <Text style={styles.errorText}>{passwordError}</Text>
+                ) : null}
+              </>
+            ) : (
+              <Text style={styles.enrollmentTitle}>
+                {t('courseEnrollPromptNoPassword')}
+              </Text>
+            )}
+
+            <TouchableOpacity
+              style={[styles.enrollButton, enrolling && styles.enrollButtonDisabled]}
+              onPress={handleEnroll}
+              disabled={enrolling}
+              activeOpacity={0.8}
+            >
+              {enrolling ? (
+                <ActivityIndicator size="small" color={theme.colors.background} />
+              ) : (
+                <Text style={styles.enrollButtonText}>{t('courseEnrollButton')}</Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
     </SafeAreaView>
   );
 }
@@ -204,19 +298,6 @@ const styles = StyleSheet.create({
     height: 40,
     backgroundColor: theme.colors.border,
   },
-  startButton: {
-    backgroundColor: theme.colors.primary,
-    borderRadius: theme.borderRadius.md,
-    padding: theme.spacing.lg,
-    alignItems: 'center',
-    marginBottom: theme.spacing.xl,
-    ...theme.shadows.md,
-  },
-  startButtonText: {
-    fontSize: theme.typography.body.fontSize,
-    fontWeight: '600',
-    color: theme.colors.background,
-  },
   modulesSection: {
     marginBottom: theme.spacing.xl,
   },
@@ -231,5 +312,62 @@ const styles = StyleSheet.create({
     color: theme.colors.textSecondary,
     textAlign: 'center',
     marginTop: theme.spacing.lg,
+  },
+  enrollmentOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: theme.spacing.xl,
+  },
+  enrollmentCard: {
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.borderRadius.lg,
+    padding: theme.spacing.xl,
+    width: '100%',
+    maxWidth: 400,
+    ...theme.shadows.lg,
+  },
+  enrollmentTitle: {
+    fontSize: theme.typography.body.fontSize,
+    color: theme.colors.textSecondary,
+    marginBottom: theme.spacing.xl,
+    textAlign: 'center',
+  },
+  passwordInput: {
+    backgroundColor: theme.colors.background,
+    borderRadius: theme.borderRadius.md,
+    padding: theme.spacing.md,
+    fontSize: theme.typography.body.fontSize,
+    color: theme.colors.textPrimary,
+    marginBottom: theme.spacing.md,
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  passwordInputError: {
+    borderColor: theme.colors.error,
+  },
+  errorText: {
+    color: theme.colors.error,
+    fontSize: theme.typography.caption.fontSize,
+    marginBottom: theme.spacing.md,
+  },
+  enrollButton: {
+    backgroundColor: theme.colors.primary,
+    borderRadius: theme.borderRadius.md,
+    padding: theme.spacing.lg,
+    alignItems: 'center',
+    ...theme.shadows.md,
+  },
+  enrollButtonDisabled: {
+    opacity: 0.6,
+  },
+  enrollButtonText: {
+    fontSize: theme.typography.body.fontSize,
+    fontWeight: '600',
+    color: theme.colors.background,
   },
 });

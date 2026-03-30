@@ -2,13 +2,16 @@
 
 export type ThemeMode = 'light' | 'dark';
 
-// Premium dark palette (deep blue / purple with yellow-green accent)
+const UI_SCALE = 0.84;
+const scale = (value: number) => Math.round(value * UI_SCALE);
+
+// Premium dark palette (deep blue / purple with yellow accent)
 const premiumDarkColors = {
   primary: '#FACC15',
   primaryDark: '#EAB308',
   primaryLight: '#FACC1533',
-  secondary: '#22C55E',
-  success: '#22C55E',
+  secondary: '#FACC15',
+  success: '#FACC15',
   error: '#EF4444',
   errorLight: '#EF444422',
   warning: '#F59E0B',
@@ -44,90 +47,90 @@ export const theme = {
   typography: {
     // Headings
     h1: {
-      fontSize: 34,
+      fontSize: scale(34),
       fontWeight: '700' as '700',
-      lineHeight: 41,
+      lineHeight: scale(41),
       fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
     },
     h2: {
-      fontSize: 28,
+      fontSize: scale(28),
       fontWeight: '700' as '700',
-      lineHeight: 34,
+      lineHeight: scale(34),
       fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
     },
     h3: {
-      fontSize: 22,
+      fontSize: scale(22),
       fontWeight: '600' as '600',
-      lineHeight: 28,
+      lineHeight: scale(28),
       fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
     },
     h4: {
-      fontSize: 20,
+      fontSize: scale(20),
       fontWeight: '600' as '600',
-      lineHeight: 25,
+      lineHeight: scale(25),
       fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
     },
     
     // Main text
     body: {
-      fontSize: 17,
+      fontSize: scale(17),
       fontWeight: '400' as '400',
-      lineHeight: 22,
+      lineHeight: scale(22),
       fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
     },
     bodySmall: {
-      fontSize: 15,
+      fontSize: scale(15),
       fontWeight: '400' as '400',
-      lineHeight: 20,
+      lineHeight: scale(20),
       fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
     },
     
     // Additional text
     caption: {
-      fontSize: 13,
+      fontSize: scale(13),
       fontWeight: '400' as '400',
-      lineHeight: 18,
+      lineHeight: scale(18),
       fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
     },
     footnote: {
-      fontSize: 13,
+      fontSize: scale(13),
       fontWeight: '400' as '400',
-      lineHeight: 18,
+      lineHeight: scale(18),
       fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
     },
     
     // Buttons and labels
     button: {
-      fontSize: 17,
+      fontSize: scale(17),
       fontWeight: '600' as '600',
-      lineHeight: 22,
+      lineHeight: scale(22),
       fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
     },
     label: {
-      fontSize: 15,
+      fontSize: scale(15),
       fontWeight: '600' as '600',
-      lineHeight: 20,
+      lineHeight: scale(20),
       fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
     },
   },
   
   // Spacing and sizes
   spacing: {
-    xs: 4,
-    sm: 8,
-    md: 12,
-    lg: 16,
-    xl: 20,
-    xxl: 24,
-    xxxl: 32,
+    xs: scale(4),
+    sm: scale(8),
+    md: scale(12),
+    lg: scale(16),
+    xl: scale(20),
+    xxl: scale(24),
+    xxxl: scale(32),
   },
   
   // Border radius
   borderRadius: {
-    sm: 4,
-    md: 6,
-    lg: 8,
-    xl: 10,
+    sm: scale(4),
+    md: scale(6),
+    lg: scale(8),
+    xl: scale(10),
     round: 999, // Fully round buttons
   },
   

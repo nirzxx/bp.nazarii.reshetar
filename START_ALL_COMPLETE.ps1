@@ -20,6 +20,8 @@ $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 Write-Host "[2/4] Запускаю Backend на порту 4000..." -ForegroundColor Yellow
 $backendScript = @"
 cd '$scriptDir\server'
+`$env:TEACHER_REGISTRATION_CODE='TUKE+'
+`$env:STUDENT_REGISTRATION_CODE='student+'
 node src/index.js
 pause
 "@
@@ -57,9 +59,9 @@ $mobileScript | Out-File -FilePath "$env:TEMP\run_mobile.ps1" -Encoding UTF8 -Fo
 Start-Process pwsh -ArgumentList "-NoExit -File `"$env:TEMP\run_mobile.ps1`"" -WindowStyle Normal
 
 Write-Host ""
-Write-Host "============================================" -ForegroundColor Green
-Write-Host "  ✅ ВСЕ ЗАПУЩЕНО!" -ForegroundColor Green
-Write-Host "============================================" -ForegroundColor Green
+Write-Host "============================================" -ForegroundColor Yellow
+Write-Host "  ✅ ВСЕ ЗАПУЩЕНО!" -ForegroundColor Yellow
+Write-Host "============================================" -ForegroundColor Yellow
 Write-Host ""
 Write-Host "Backend:         http://localhost:4000" -ForegroundColor Cyan
 Write-Host "Teacher Web:     http://localhost:8082" -ForegroundColor Cyan

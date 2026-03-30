@@ -9,6 +9,7 @@ export type LessonItemData = {
   title: string;
   content?: string | null;
   attachment_url?: string | null;
+  quizId?: number | null;
 };
 
 type Props = {
@@ -23,21 +24,23 @@ type Props = {
 
 const LessonItem: React.FC<Props> = ({ lesson, quizzes, onEditLesson, onDeleteLesson, onAddQuiz, onEditQuiz, onDeleteQuiz }) => {
   const hasQuiz = quizzes.length > 0;
+
+  const stopAndRun = (event: any, action: () => void) => {
+    event?.stopPropagation?.();
+    action();
+  };
   
   return (
-    <View style={styles.card}>
+    <Pressable style={styles.card} onPress={() => onEditLesson(lesson)}>
       <View style={styles.header}>
         <Text style={styles.title}>{lesson.title}</Text>
         <View style={styles.actions}>
           {!hasQuiz && (
-            <Pressable style={styles.action} onPress={() => onAddQuiz(lesson)}>
+            <Pressable style={styles.action} onPress={(event) => stopAndRun(event, () => onAddQuiz(lesson))}>
               <Text style={styles.actionText}>Add Quiz</Text>
             </Pressable>
           )}
-          <Pressable style={styles.action} onPress={() => onEditLesson(lesson)}>
-            <Text style={styles.actionText}>Edit</Text>
-          </Pressable>
-          <Pressable style={[styles.action, styles.delete]} onPress={() => onDeleteLesson(lesson)}>
+          <Pressable style={[styles.action, styles.delete]} onPress={(event) => stopAndRun(event, () => onDeleteLesson(lesson))}>
             <Text style={[styles.actionText, styles.deleteText]}>Delete</Text>
           </Pressable>
         </View>
@@ -55,7 +58,7 @@ const LessonItem: React.FC<Props> = ({ lesson, quizzes, onEditLesson, onDeleteLe
           />
         )}
       </View>
-    </View>
+    </Pressable>
   );
 };
 

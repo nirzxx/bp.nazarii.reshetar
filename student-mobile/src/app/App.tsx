@@ -3,69 +3,73 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import { AuthProvider, useAuth } from 'src/store/AuthContext';
-import { ThemeProvider, useThemeMode } from 'src/styles/ThemeProvider';
+import { LanguageProvider } from 'src/store/LanguageContext';
+import { ThemeProvider } from 'src/styles/ThemeProvider';
 import { StudentBottomTabs } from 'src/navigation/BottomTabs';
-import CourseDetailScreen from 'src/screens/student/CourseDetailScreen';
 import LessonDetailScreen from 'src/screens/student/LessonDetailScreen';
 import CourseDetailsScreen from 'src/screens/student/CourseDetailsScreen';
 import ModuleScreen from 'src/screens/student/ModuleScreen';
 import LessonScreen from 'src/screens/student/LessonScreen';
 import QuizScreen from 'src/screens/student/QuizScreen';
 import ChangePasswordScreen from 'src/screens/student/ChangePasswordScreen';
-import TeacherCoursesManageScreen from 'src/screens/teacher/CoursesManageScreen';
-import TeacherCourseEditScreen from 'src/screens/teacher/CourseEditScreen';
-import TeacherQuizEditScreen from 'src/screens/teacher/QuizEditScreen';
-import TeacherAdminScreen from 'src/web/teacher/admin/TeacherAdminScreen';
-import LessonEditScreen from 'src/web/teacher/admin/LessonEditScreen';
+import PdfViewerScreen from 'src/screens/student/PdfViewerScreen';
+import { RootStackParamList, ROUTES } from 'src/types/navigation';
+import { NativeStackNavigationOptions } from '@react-navigation/native-stack';
 
-const Stack = createNativeStackNavigator();
+type AppStackParamList = RootStackParamList;
+
+const Stack = createNativeStackNavigator<AppStackParamList>();
 
 const linking = {
   prefixes: [Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.origin : 'tech-elearn://'],
   config: {
     screens: {
       Login: 'login',
-      TeacherAdmin: 'teacher/admin',
+      StudentHome: 'student',
     },
   },
+};
+
+const darkHeaderOptions: NativeStackNavigationOptions = {
+  headerStyle: {
+    backgroundColor: '#0B1026',
+  },
+  headerTintColor: '#FFFFFF',
+  headerTitleStyle: { fontSize: 18, fontWeight: '600' },
+  headerBackTitle: 'Back',
 };
 
 export default function App() {
   return (
     <AuthProvider>
-      <ThemeProvider>
-        <NavigationContainer linking={linking}>
-          <AppNavigator />
-        </NavigationContainer>
-      </ThemeProvider>
+      <LanguageProvider>
+        <ThemeProvider>
+          <NavigationContainer linking={linking}>
+            <AppNavigator />
+          </NavigationContainer>
+        </ThemeProvider>
+      </LanguageProvider>
     </AuthProvider>
   );
 }
 
-function ThemeToggle() {
-  const { mode, setMode } = useThemeMode();
-  const isDark = mode === 'dark';
-  return (
-    <TouchableOpacity onPress={() => setMode(isDark ? 'light' : 'dark')} style={{ marginRight: 12 }}>
-      <Text style={{ color: '#22C55E' }}>{isDark ? '☀️' : '🌙'}</Text>
-    </TouchableOpacity>
-  );
-}
-
 function AppNavigator() {
-  const { isLoggedIn, role, logout } = useAuth();
-  const isWebTeacher = Platform.OS === 'web' && role === 'teacher';
+  const { isAuthReady, isLoggedIn, role } = useAuth();
+
+  if (!isAuthReady) {
+    return (
+      <View style={styles.container}>
+        <View style={styles.card}>
+          <Text style={styles.subtitle}>Restoring session...</Text>
+        </View>
+      </View>
+    );
+  }
 
   return (
     <Stack.Navigator>
       {!isLoggedIn ? (
         <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
-      ) : isWebTeacher ? (
-        <>
-          <Stack.Screen name="TeacherAdmin" component={TeacherAdminScreen} options={{ headerShown: false }} />
-          <Stack.Screen name="EditQuiz" component={TeacherQuizEditScreen} options={{ title: 'Edit quiz' }} />
-          <Stack.Screen name="EditLesson" component={LessonEditScreen} options={{ headerShown: true }} />
-        </>
       ) : role === 'student' ? (
         <>
           <Stack.Screen
@@ -74,111 +78,51 @@ function AppNavigator() {
             options={{ headerShown: false }}
           />
           <Stack.Screen 
-            name="CourseDetails" 
+            name={ROUTES.COURSE_DETAILS}
             component={CourseDetailsScreen} 
             options={{ 
               title: 'Course details',
-              headerStyle: { 
-                backgroundColor: '#0B1026', 
-                elevation: 4, 
-                shadowColor: '#000', 
-                shadowOpacity: 0.3, 
-                shadowRadius: 8,
-                shadowOffset: { width: 0, height: 2 }
-              },
-              headerTintColor: '#22C55E',
-              headerTitleStyle: { fontSize: 18, fontWeight: '600' },
-              headerBackTitle: 'Back',
+              ...darkHeaderOptions,
             }} 
           />
           <Stack.Screen 
-            name="Module" 
+            name={ROUTES.MODULE}
             component={ModuleScreen} 
             options={{ 
               title: 'Module',
-              headerStyle: { 
-                backgroundColor: '#0B1026', 
-                elevation: 4, 
-                shadowColor: '#000', 
-                shadowOpacity: 0.3, 
-                shadowRadius: 8,
-                shadowOffset: { width: 0, height: 2 }
-              },
-              headerTintColor: '#22C55E',
-              headerTitleStyle: { fontSize: 18, fontWeight: '600' },
-              headerBackTitle: 'Back',
+              ...darkHeaderOptions,
             }} 
           />
           <Stack.Screen 
-            name="Lesson" 
+            name={ROUTES.LESSON}
             component={LessonScreen} 
             options={{ 
               title: 'Lesson',
-              headerStyle: { 
-                backgroundColor: '#0B1026', 
-                elevation: 4, 
-                shadowColor: '#000', 
-                shadowOpacity: 0.3, 
-                shadowRadius: 8,
-                shadowOffset: { width: 0, height: 2 }
-              },
-              headerTintColor: '#22C55E',
-              headerTitleStyle: { fontSize: 18, fontWeight: '600' },
-              headerBackTitle: 'Back',
+              ...darkHeaderOptions,
             }} 
           />
           <Stack.Screen 
-            name="Quiz" 
+            name={ROUTES.QUIZ}
             component={QuizScreen} 
             options={{ 
               title: 'Quiz',
-              headerStyle: { 
-                backgroundColor: '#0B1026', 
-                elevation: 4, 
-                shadowColor: '#000', 
-                shadowOpacity: 0.3, 
-                shadowRadius: 8,
-                shadowOffset: { width: 0, height: 2 }
-              },
-              headerTintColor: '#22C55E',
-              headerTitleStyle: { fontSize: 18, fontWeight: '600' },
-              headerBackTitle: 'Back',
+              ...darkHeaderOptions,
             }} 
+          />
+          <Stack.Screen
+            name={ROUTES.PDF_VIEWER}
+            component={PdfViewerScreen}
+            options={{
+              title: 'PDF Viewer',
+              ...darkHeaderOptions,
+            }}
           />
           <Stack.Screen 
             name="ChangePassword" 
             component={ChangePasswordScreen} 
             options={{ 
               title: 'Change Password',
-              headerStyle: { 
-                backgroundColor: '#0B1026', 
-                elevation: 4, 
-                shadowColor: '#000', 
-                shadowOpacity: 0.3, 
-                shadowRadius: 8,
-                shadowOffset: { width: 0, height: 2 }
-              },
-              headerTintColor: '#22C55E',
-              headerTitleStyle: { fontSize: 18, fontWeight: '600' },
-              headerBackTitle: 'Back',
-            }} 
-          />
-          <Stack.Screen 
-            name="CourseDetail" 
-            component={CourseDetailScreen} 
-            options={{ 
-              title: 'Course details',
-              headerStyle: { 
-                backgroundColor: '#0B1026', 
-                elevation: 4, 
-                shadowColor: '#000', 
-                shadowOpacity: 0.3, 
-                shadowRadius: 8,
-                shadowOffset: { width: 0, height: 2 }
-              },
-              headerTintColor: '#22C55E',
-              headerTitleStyle: { fontSize: 18, fontWeight: '600' },
-              headerBackTitle: 'Back',
+              ...darkHeaderOptions,
             }} 
           />
           <Stack.Screen 
@@ -186,48 +130,34 @@ function AppNavigator() {
             component={LessonDetailScreen} 
             options={{ 
               title: 'Lesson',
-              headerStyle: { 
-                backgroundColor: '#0B1026', 
-                elevation: 4, 
-                shadowColor: '#000', 
-                shadowOpacity: 0.3, 
-                shadowRadius: 8,
-                shadowOffset: { width: 0, height: 2 }
-              },
-              headerTintColor: '#22C55E',
-              headerTitleStyle: { fontSize: 18, fontWeight: '600' },
-              headerBackTitle: 'Back',
+              ...darkHeaderOptions,
             }} 
           />
         </>
       ) : (
-        Platform.OS === 'web' ? (
-          <>
-            <Stack.Screen name="TeacherAdmin" component={TeacherAdminScreen} options={{ headerShown: false }} />
-          </>
-        ) : (
-          <>
-            <Stack.Screen 
-              name="ManageCourses" 
-              component={TeacherCoursesManageScreen} 
-              options={{ 
-                title: 'Manage courses',
-                headerRight: () => (
-                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                    <ThemeToggle />
-                    <TouchableOpacity onPress={logout} style={{ marginRight: 10 }}>
-                      <Text style={{ color: '#22C55E' }}>Logout</Text>
-                    </TouchableOpacity>
-                  </View>
-                )
-              }} 
-            />
-            <Stack.Screen name="EditCourse" component={TeacherCourseEditScreen} options={{ title: 'Edit course' }} />
-            <Stack.Screen name="EditQuiz" component={TeacherQuizEditScreen} options={{ title: 'Edit quiz' }} />
-          </>
-        )
+        <Stack.Screen
+          name="StudentHome"
+          component={StudentOnlyScreen}
+          options={{ headerShown: false }}
+        />
       )}
     </Stack.Navigator>
+  );
+}
+
+function StudentOnlyScreen() {
+  const { logout } = useAuth();
+
+  return (
+    <View style={styles.container}>
+      <View style={styles.card}>
+        <Text style={styles.title}>Student App</Text>
+        <Text style={styles.subtitle}>This app is available only for student accounts.</Text>
+        <TouchableOpacity style={styles.button} onPress={logout}>
+          <Text style={styles.buttonText}>Log out</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
   );
 }
 
@@ -241,23 +171,13 @@ function validateEmail(email: string): boolean {
 }
 
 function LoginScreen() {
-  const { login } = useAuth();
+  const { login, register } = useAuth();
   const [isRegistering, setIsRegistering] = React.useState(false);
-  const [username, setUsername] = React.useState('');
-  const [password, setPassword] = React.useState('');
   const [email, setEmail] = React.useState('');
+  const [password, setPassword] = React.useState('');
   const [fullName, setFullName] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
-
-  const handleUsernameChange = (text: string) => {
-    if (isRegistering && text && !validateLatinOnly(text)) {
-      setError('Username can only contain Latin letters, numbers, dots, dashes, and underscores');
-      return;
-    }
-    setError(null);
-    setUsername(text);
-  };
 
   const handleFullNameChange = (text: string) => {
     if (isRegistering && text && !validateLatinOnly(text.replace(/ /g, ''))) {
@@ -280,8 +200,12 @@ function LoginScreen() {
   const handleLogin = async () => {
     try {
       setError(null);
+      if (!email || !password) {
+        setError('Email and password are required');
+        return;
+      }
       setLoading(true);
-      await login(username, password);
+      await login(email, password);
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -294,13 +218,8 @@ function LoginScreen() {
       setError(null);
 
       // Validation
-      if (!username || !password || !email || !fullName) {
+      if (!password || !email || !fullName) {
         setError('All fields are required');
-        return;
-      }
-
-      if (!validateLatinOnly(username)) {
-        setError('Username can only contain Latin letters, numbers, dots, dashes, and underscores');
         return;
       }
 
@@ -320,21 +239,10 @@ function LoginScreen() {
       }
 
       setLoading(true);
-      const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:4000';
-      const res = await fetch(`${API_URL}/auth/register`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password, email, fullName }),
-      });
-
-      const data = await res.json();
-      
-      if (!res.ok) {
-        throw new Error(data.error || 'Registration failed');
-      }
+      await register(password, email, fullName);
 
       // Auto-login after successful registration
-      await login(username, password);
+      await login(email, password);
     } catch (e: any) {
       setError(e.message);
     } finally {
@@ -350,15 +258,7 @@ function LoginScreen() {
           {isRegistering ? 'Create your account' : 'Login to your account'}
         </Text>
 
-        <TextInput
-          placeholder="Username"
-          value={username}
-          onChangeText={handleUsernameChange}
-          style={styles.input}
-          autoCapitalize="none"
-        />
-
-        {isRegistering && (
+        {isRegistering ? (
           <>
             <TextInput
               placeholder="Full Name"
@@ -368,7 +268,7 @@ function LoginScreen() {
               autoCapitalize="words"
             />
             <TextInput
-              placeholder="Email (e.g., user@gmail.com)"
+              placeholder="Email"
               value={email}
               onChangeText={handleEmailChange}
               style={styles.input}
@@ -376,6 +276,15 @@ function LoginScreen() {
               keyboardType="email-address"
             />
           </>
+        ) : (
+          <TextInput
+            placeholder="Email"
+            value={email}
+            onChangeText={handleEmailChange}
+            style={styles.input}
+            autoCapitalize="none"
+            keyboardType="email-address"
+          />
         )}
 
         <TextInput
@@ -415,7 +324,7 @@ function LoginScreen() {
         {!isRegistering && (
           <View style={styles.hint}>
             <Text style={styles.hintText}>Demo accounts:</Text>
-            <Text style={styles.hintText}>student1/student123 • teacher1/teacher123</Text>
+            <Text style={styles.hintText}>student1@techlearn.edu/student123</Text>
           </View>
         )}
       </View>

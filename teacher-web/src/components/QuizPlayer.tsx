@@ -11,7 +11,7 @@ export function QuizPlayer({ quizId, onSubmitted }: { quizId: number; onSubmitte
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [submitted, setSubmitted] = React.useState(false);
-  const { username } = useAuth();
+  const { userId } = useAuth();
   const fadeAnim = React.useRef(new Animated.Value(0)).current;
   const scaleAnim = React.useRef(new Animated.Value(1)).current;
 
@@ -50,11 +50,11 @@ export function QuizPlayer({ quizId, onSubmitted }: { quizId: number; onSubmitte
   };
 
   const onSubmit = async () => {
-    if (!username || !quiz) return;
+    if (!userId || !quiz) return;
     try {
       setSubmitting(true);
       const payload = Object.keys(answers).map(k => ({ questionId: Number(k), answerId: answers[Number(k)] ?? null }));
-      const result = await submitAttempt(quiz.id, username, payload);
+      const result = await submitAttempt(quiz.id, userId, payload);
       setSubmitted(true);
       onSubmitted?.({ score: result.score, total: result.total });
     } finally {

@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { theme } from 'src/styles/theme';
+import { useLanguage } from 'src/store/LanguageContext';
 
 type HorizontalCourseCardProps = {
   title: string;
@@ -23,6 +24,8 @@ export const HorizontalCourseCard: React.FC<HorizontalCourseCardProps> = ({
   showSubscribe = false,
   onSubscribe,
 }) => {
+  const { t } = useLanguage();
+
   const getStatusColor = () => {
     if (status === 'completed') return theme.colors.primary;
     if (status === 'in-progress') return theme.colors.primary;
@@ -47,7 +50,7 @@ export const HorizontalCourseCard: React.FC<HorizontalCourseCardProps> = ({
       <View style={styles.metadata}>
         {author && <Text style={styles.author} numberOfLines={1}>{author}</Text>}
         {lessonsCount !== undefined && (
-          <Text style={styles.lessonsCount}>{lessonsCount} lessons</Text>
+          <Text style={styles.lessonsCount}>{lessonsCount} {t('courseLessonsSuffix')}</Text>
         )}
       </View>
 
@@ -76,7 +79,7 @@ export const HorizontalCourseCard: React.FC<HorizontalCourseCardProps> = ({
           onPress={onSubscribe || (() => {})}
           activeOpacity={0.8}
         >
-          <Text style={styles.subscribeButtonText}>Subscribe</Text>
+          <Text style={styles.subscribeButtonText}>{t('courseSubscribe')}</Text>
         </TouchableOpacity>
       )}
     </TouchableOpacity>

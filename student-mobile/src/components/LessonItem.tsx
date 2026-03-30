@@ -3,6 +3,8 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from 'src/styles/theme';
 
+const LESSON_ACCENT = theme.colors.primary;
+
 type LessonItemProps = {
   title: string;
   duration?: string;
@@ -24,7 +26,7 @@ export const LessonItem: React.FC<LessonItemProps> = ({
     >
       <View style={styles.iconContainer}>
         {completed ? (
-          <Ionicons name="checkmark-circle" size={24} color={theme.colors.primary} />
+          <Ionicons name="checkmark-circle" size={24} color={LESSON_ACCENT} />
         ) : (
           <Ionicons name="play-circle-outline" size={24} color={theme.colors.textSecondary} />
         )}
@@ -58,7 +60,8 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.border,
   },
   completedContainer: {
-    backgroundColor: `${theme.colors.primary}08`,
+    backgroundColor: theme.colors.surface,
+    borderColor: theme.colors.border,
   },
   iconContainer: {
     marginRight: theme.spacing.md,

@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Linking, ActivityIndicator, Animated } from 'react-native';
 import { Quiz, QuizTile } from 'src/types/Quiz';
-import { getQuiz, submitAttempt } from 'src/store/quizzes';
+import { getQuiz, getAttemptStatusByUserId, submitAttemptByUserId } from 'src/store/quizzes';
 import { useAuth } from 'src/store/AuthContext';
 import { theme } from 'src/styles/theme';
 
@@ -11,7 +11,8 @@ export function QuizPlayer({ quizId, onSubmitted }: { quizId: number; onSubmitte
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [submitted, setSubmitted] = React.useState(false);
-  const { username } = useAuth();
+  const [alreadyCompleted, setAlreadyCompleted] = React.useState(false);
+  const { userId } = useAuth();
   const fadeAnim = React.useRef(new Animated.Value(0)).current;
   const scaleAnim = React.useRef(new Animated.Value(1)).current;
 
@@ -22,6 +23,14 @@ export function QuizPlayer({ quizId, onSubmitted }: { quizId: number; onSubmitte
         const q = await getQuiz(quizId);
         if (q && q.id) {
           setQuiz(q);
+          if (userId) {
+            const status = await getAttemptStatusByUserId(Number(q.id), userId);
+            if (status.completed) {
+              setSubmitted(true);
+              setAlreadyCompleted(true);
+              onSubmitted?.({ score: status.score || 0, total: status.total || 0 });
+            }
+          }
           // Fade in animation
           Animated.timing(fadeAnim, {
             toValue: 1,
@@ -35,7 +44,7 @@ export function QuizPlayer({ quizId, onSubmitted }: { quizId: number; onSubmitte
         setError(e.message || 'Failed to load quiz');
       }
     })();
-  }, [quizId]);
+  }, [quizId, userId]);
 
   const setAnswer = (questionId: number, answerId: number) => {
     if (submitted) return; // Don't allow changing answers after submission
@@ -50,13 +59,24 @@ export function QuizPlayer({ quizId, onSubmitted }: { quizId: number; onSubmitte
   };
 
   const onSubmit = async () => {
-    if (!username || !quiz) return;
+    if (!userId || !quiz) return;
     try {
       setSubmitting(true);
       const payload = Object.keys(answers).map(k => ({ questionId: Number(k), answerId: answers[Number(k)] ?? null }));
-      const result = await submitAttempt(quiz.id, username, payload);
+      const result = await submitAttemptByUserId(quiz.id, userId, payload);
       setSubmitted(true);
       onSubmitted?.({ score: result.score, total: result.total });
+    } catch (e: any) {
+      if ((e?.message || '').includes('already completed')) {
+        const status = await getAttemptStatusByUserId(Number(quiz.id), userId);
+        if (status.completed) {
+          setSubmitted(true);
+          setAlreadyCompleted(true);
+          onSubmitted?.({ score: status.score || 0, total: status.total || 0 });
+          return;
+        }
+      }
+      setError(e?.message || 'Failed to submit quiz');
     } finally {
       setSubmitting(false);
     }
@@ -126,7 +146,7 @@ export function QuizPlayer({ quizId, onSubmitted }: { quizId: number; onSubmitte
         <Text style={styles.question}>{question.text}</Text>
       </View>
       <View style={styles.answersContainer}>
-        {(question.answers || []).map((a: any, index: number) => {
+        {(question.answers || []).map((a: any) => {
           const isSelected = answers[question.id] === a.id;
           const answerStyle = getAnswerStyle(question.id, a);
           
@@ -264,7 +284,9 @@ export function QuizPlayer({ quizId, onSubmitted }: { quizId: number; onSubmitte
           <View style={styles.resultIcon}>
             <Text style={styles.resultCheckmark}>✓</Text>
           </View>
-          <Text style={styles.resultText}>Quiz completed! Check your answers above.</Text>
+          <Text style={styles.resultText}>
+            {alreadyCompleted ? 'Quiz already completed.' : 'Quiz completed! Check your answers above.'}
+          </Text>
         </View>
       )}
     </Animated.View>

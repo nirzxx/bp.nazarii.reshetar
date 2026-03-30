@@ -2,131 +2,110 @@ import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from 'src/styles/theme';
-import QuizItem from './QuizItem';
-import { Quiz } from 'src/types/Quiz';
 
 export type LessonItemData = {
   id: string | number;
   title: string;
   content?: string | null;
   attachment_url?: string | null;
+  quizId?: number | null;
 };
 
 type Props = {
   lesson: LessonItemData;
-  quizzes: Quiz[];
+  index: number;
+  isLast?: boolean;
   onEditLesson: (lesson: LessonItemData) => void;
   onDeleteLesson: (lesson: LessonItemData) => void;
-  onAddQuiz: (lesson: LessonItemData) => void;
-  onEditQuiz: (quiz: Quiz, lesson: LessonItemData) => void;
-  onDeleteQuiz: (quiz: Quiz, lesson: LessonItemData) => void;
 };
 
-const LessonItem: React.FC<Props> = ({ lesson, quizzes, onEditLesson, onDeleteLesson, onAddQuiz, onEditQuiz, onDeleteQuiz }) => {
-  const hasQuiz = quizzes.length > 0;
+const LessonItem: React.FC<Props> = ({ lesson, index, isLast, onEditLesson, onDeleteLesson }) => {
+  const [isHovered, setIsHovered] = React.useState(false);
+
+  const stopAndRun = (event: any, action: () => void) => {
+    event?.stopPropagation?.();
+    action();
+  };
   
   return (
-    <View style={styles.card}>
-      <View style={styles.header}>
-        <Text style={styles.title}>{lesson.title}</Text>
+    <Pressable
+      style={({ pressed }) => [
+        styles.row,
+        !isLast && styles.rowDivider,
+        isHovered && styles.rowHover,
+        pressed && styles.rowPressed,
+      ]}
+      onHoverIn={() => setIsHovered(true)}
+      onHoverOut={() => setIsHovered(false)}
+      onPress={() => onEditLesson(lesson)}
+    >
+      <View style={styles.left}>
+        <Text style={styles.indexText}>{index}</Text>
+        <Text style={styles.title} numberOfLines={1}>{lesson.title}</Text>
+      </View>
+      <View style={styles.right}>
         <View style={styles.actions}>
-          {!hasQuiz && (
-            <Pressable style={styles.action} onPress={() => onAddQuiz(lesson)}>
-              <Text style={styles.actionText}>Add Quiz</Text>
-            </Pressable>
-          )}
-          <Pressable style={styles.iconAction} onPress={() => onEditLesson(lesson)}>
-            <Ionicons name="construct-outline" size={16} color={theme.colors.textSecondary} />
-          </Pressable>
-          <Pressable style={[styles.action, styles.delete]} onPress={() => onDeleteLesson(lesson)}>
-            <Ionicons name="trash-outline" size={16} color={theme.colors.error} />
+          <Pressable style={styles.iconAction} onPress={(event) => stopAndRun(event, () => onDeleteLesson(lesson))}>
+            <Ionicons name="trash-outline" size={18} color={theme.colors.error} />
           </Pressable>
         </View>
       </View>
-
-      <View style={styles.quizBlock}>
-        <Text style={styles.subheading}>Quiz</Text>
-        {quizzes.length === 0 ? (
-          <Text style={styles.empty}>No quiz</Text>
-        ) : (
-          <QuizItem
-            quiz={quizzes[0]}
-            onEdit={(q) => onEditQuiz(q, lesson)}
-            onDelete={(q) => onDeleteQuiz(q, lesson)}
-          />
-        )}
-      </View>
-    </View>
+    </Pressable>
   );
 };
 
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: theme.colors.surface,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: 4,
-    padding: theme.spacing.lg,
-    width: 960,
-    alignSelf: 'flex-start',
-    gap: theme.spacing.md,
-  },
-  header: {
+  row: {
+    minHeight: 68,
+    paddingHorizontal: theme.spacing.lg,
+    paddingVertical: theme.spacing.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: theme.spacing.md,
+    backgroundColor: 'transparent',
+  },
+  rowHover: {
+    backgroundColor: theme.colors.surfaceSecondary,
+  },
+  rowPressed: {
+    opacity: 0.8,
+  },
+  rowDivider: {
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
+  },
+  left: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    gap: theme.spacing.md,
+  },
+  right: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+  },
+  indexText: {
+    ...theme.typography.bodySmall,
+    width: 28,
+    color: theme.colors.textSecondary,
+    fontWeight: '600',
   },
   title: {
     ...theme.typography.h4,
-    color: theme.colors.text,
-    flex: 1,
+    color: theme.colors.textPrimary,
+    fontWeight: '700',
   },
   actions: {
     flexDirection: 'row',
-    gap: theme.spacing.sm,
-  },
-  action: {
-    width: 96,
-    height: 32,
     alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: theme.borderRadius.md,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    backgroundColor: theme.colors.surface,
-  },
-  delete: {
-    borderWidth: 0,
-    backgroundColor: 'transparent',
-    width: 32,
-    height: 32,
-    borderRadius: 0,
-  },
-  actionText: {
-    ...theme.typography.caption,
-    color: theme.colors.textSecondary,
-    fontWeight: '600',
   },
   iconAction: {
     width: 32,
     height: 32,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  deleteText: {
-    color: theme.colors.error,
-  },
-  quizBlock: {
-    gap: theme.spacing.sm,
-  },
-  subheading: {
-    ...theme.typography.label,
-    color: theme.colors.textSecondary,
-  },
-  empty: {
-    ...theme.typography.caption,
-    color: theme.colors.textSecondary,
   },
 });
 

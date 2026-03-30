@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { View, Text, StyleSheet, TextInput, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TextInput, TouchableOpacity, StyleProp, ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from 'src/styles/theme';
 
@@ -9,6 +9,7 @@ type SearchInputProps = {
   onChangeText: (text: string) => void;
   onFilterPress?: () => void;
   allowClear?: boolean;
+  style?: StyleProp<ViewStyle>;
 };
 
 export const SearchInput: React.FC<SearchInputProps> = ({
@@ -17,12 +18,13 @@ export const SearchInput: React.FC<SearchInputProps> = ({
   onChangeText,
   onFilterPress,
   allowClear = true,
+  style,
 }) => {
   const [focused, setFocused] = useState(false);
   const inputRef = useRef<TextInput | null>(null);
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, style]}>
       <View style={[styles.inputWrapper, focused && styles.inputWrapperFocused]}>
         <Ionicons 
           name="search" 
@@ -96,7 +98,6 @@ const styles = StyleSheet.create({
     padding: 0,
     borderWidth: 0,
     outlineWidth: 0,
-    outline: 'none',
   },
   inputFocused: {
     color: theme.colors.textPrimary,

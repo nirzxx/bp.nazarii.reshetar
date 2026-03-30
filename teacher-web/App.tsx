@@ -7,6 +7,7 @@ import { ThemeProvider } from 'src/styles/ThemeProvider';
 import TeacherAdminScreen from 'src/web/teacher/admin/TeacherAdminScreen';
 import LessonEditScreen from 'src/web/teacher/admin/LessonEditScreen';
 import TeacherQuizEditScreen from 'src/screens/teacher/QuizEditScreen';
+import TeacherProfileSettingsScreen from 'src/screens/teacher/TeacherProfileSettingsScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -23,7 +24,17 @@ export default function App() {
 }
 
 function AppNavigator() {
-  const { isLoggedIn, role } = useAuth();
+  const { isAuthReady, isLoggedIn, role } = useAuth();
+
+  if (!isAuthReady) {
+    return (
+      <View style={styles.container}>
+        <View style={styles.card}>
+          <Text style={styles.subtitle}>Restoring session...</Text>
+        </View>
+      </View>
+    );
+  }
 
   return (
     <Stack.Navigator>
@@ -34,6 +45,7 @@ function AppNavigator() {
       ) : (
         <>
           <Stack.Screen name="TeacherAdmin" component={TeacherAdminScreen} options={{ headerShown: false }} />
+          <Stack.Screen name="TeacherProfileSettings" component={TeacherProfileSettingsScreen} options={{ title: 'Profile settings' }} />
           <Stack.Screen name="EditLesson" component={LessonEditScreen} options={{ title: 'Edit lesson' }} />
           <Stack.Screen name="EditQuiz" component={TeacherQuizEditScreen} options={{ title: 'Edit quiz' }} />
         </>
@@ -54,19 +66,46 @@ function AccessDeniedScreen() {
 }
 
 function LoginScreen() {
-  const { login } = useAuth();
-  const [username, setUsername] = React.useState('');
+  const { login, register } = useAuth();
+  const [isRegistering, setIsRegistering] = React.useState(false);
+  // залишаємо лише одне оголошення email
+  const [fullName, setFullName] = React.useState('');
   const [password, setPassword] = React.useState('');
+  const [email, setEmail] = React.useState('');
+  const [registrationCode, setRegistrationCode] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
 
   const handleLogin = async () => {
     try {
       setError(null);
+      if (!email || !password) {
+        setError('Please enter email and password');
+        return;
+      }
       setLoading(true);
-      await login(username, password);
+      await login(email, password);
     } catch (e: any) {
       setError(e.message || 'Login failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRegister = async () => {
+    try {
+      setError(null);
+
+      if (!fullName || !password || !email || !registrationCode) {
+        setError('All fields are required');
+        return;
+      }
+
+      setLoading(true);
+      await register(fullName, password, email, registrationCode);
+      await login(email, password);
+    } catch (e: any) {
+      setError(e.message || 'Registration failed');
     } finally {
       setLoading(false);
     }
@@ -76,16 +115,47 @@ function LoginScreen() {
     <View style={styles.container}>
       <View style={styles.card}>
         <Text style={styles.title}>Tech E-Learn</Text>
-        <Text style={styles.subtitle}>Teacher web login</Text>
+        <Text style={styles.subtitle}>{isRegistering ? 'Teacher registration' : 'Teacher web login'}</Text>
 
-        <TextInput
-          placeholder="Username"
-          value={username}
-          onChangeText={setUsername}
-          style={styles.input}
-          autoCapitalize="none"
-        />
 
+
+        {isRegistering && (
+          <>
+            <TextInput
+              placeholder="Full Name"
+              value={fullName}
+              onChangeText={setFullName}
+              style={styles.input}
+              autoCapitalize="words"
+            />
+            <TextInput
+              placeholder="Email"
+              value={email}
+              onChangeText={setEmail}
+              style={styles.input}
+              autoCapitalize="none"
+              keyboardType="email-address"
+            />
+            <TextInput
+              placeholder="Teacher registration code"
+              value={registrationCode}
+              onChangeText={setRegistrationCode}
+              style={styles.input}
+              autoCapitalize="none"
+            />
+          </>
+        )}
+
+        {!isRegistering && (
+          <TextInput
+            placeholder="Email"
+            value={email}
+            onChangeText={setEmail}
+            style={styles.input}
+            autoCapitalize="none"
+            keyboardType="email-address"
+          />
+        )}
         <TextInput
           placeholder="Password"
           value={password}
@@ -98,10 +168,25 @@ function LoginScreen() {
 
         <TouchableOpacity
           style={[styles.button, loading && styles.buttonDisabled]}
-          onPress={handleLogin}
+          onPress={isRegistering ? handleRegister : handleLogin}
           disabled={loading}
         >
-          <Text style={styles.buttonText}>{loading ? 'Logging in...' : 'Login'}</Text>
+          <Text style={styles.buttonText}>
+            {loading ? (isRegistering ? 'Registering...' : 'Logging in...') : (isRegistering ? 'Register' : 'Login')}
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.switchButton}
+          onPress={() => {
+            setIsRegistering(!isRegistering);
+            setError(null);
+          }}
+          disabled={loading}
+        >
+          <Text style={styles.switchButtonText}>
+            {isRegistering ? 'Already have an account? Login' : 'Need teacher account? Register with code'}
+          </Text>
         </TouchableOpacity>
 
         <View style={styles.hint}>
@@ -166,6 +251,14 @@ const styles = StyleSheet.create({
   buttonText: {
     color: '#fff',
     fontSize: 16,
+  },
+  switchButton: {
+    marginTop: 12,
+    alignItems: 'center',
+  },
+  switchButtonText: {
+    color: '#007AFF',
+    fontSize: 14,
   },
   error: {
     color: '#D93025',

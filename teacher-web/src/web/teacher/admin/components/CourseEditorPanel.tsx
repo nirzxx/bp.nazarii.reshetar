@@ -39,7 +39,7 @@ const CourseEditorPanel: React.FC<CourseEditorPanelProps> = ({ course, lessons, 
         </View>
         <View style={styles.headerActions}>
           <Pressable style={styles.iconBtn} onPress={onEditCourse}>
-            <Ionicons name="construct-outline" size={18} color={theme.colors.textSecondary} />
+            <Ionicons name="settings-outline" size={18} color={theme.colors.textSecondary} />
           </Pressable>
           <Pressable style={styles.iconBtn} onPress={onDeleteCourse}>
             <Ionicons name="trash-outline" size={18} color={theme.colors.error} />
@@ -50,7 +50,8 @@ const CourseEditorPanel: React.FC<CourseEditorPanelProps> = ({ course, lessons, 
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Lessons</Text>
         <Pressable style={styles.addBtn} onPress={onAddLesson}>
-          <Ionicons name="add" size={18} color={theme.colors.primary} />
+          <Ionicons name="add" size={16} color={theme.colors.background} />
+          <Text style={styles.addBtnText}>Add lesson</Text>
         </Pressable>
       </View>
 
@@ -59,18 +60,18 @@ const CourseEditorPanel: React.FC<CourseEditorPanelProps> = ({ course, lessons, 
       ) : lessons.length === 0 ? (
         <Text style={styles.empty}>No lessons yet.</Text>
       ) : (
-        lessons.map((lesson) => (
-          <LessonItem
-            key={lesson.id}
-            lesson={lesson}
-            quizzes={quizzesByLesson[lesson.id] || []}
-            onAddQuiz={onAddQuiz}
-            onEditLesson={onEditLesson}
-            onDeleteLesson={onDeleteLesson}
-            onEditQuiz={onEditQuiz}
-            onDeleteQuiz={onDeleteQuiz}
-          />
-        ))
+        <View style={styles.lessonsList}>
+          {lessons.map((lesson, index) => (
+            <LessonItem
+              key={lesson.id}
+              lesson={lesson}
+              index={index + 1}
+              isLast={index === lessons.length - 1}
+              onEditLesson={onEditLesson}
+              onDeleteLesson={onDeleteLesson}
+            />
+          ))}
+        </View>
       )}
     </ScrollView>
   );
@@ -81,6 +82,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
+    width: '100%',
+    maxWidth: 1080,
+    alignSelf: 'flex-start',
     gap: theme.spacing.lg,
     paddingBottom: theme.spacing.xl,
   },
@@ -125,7 +129,7 @@ const styles = StyleSheet.create({
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'flex-start',
+    justifyContent: 'space-between',
     gap: theme.spacing.md,
   },
   sectionTitle: {
@@ -133,9 +137,20 @@ const styles = StyleSheet.create({
     color: theme.colors.textPrimary,
   },
   addBtn: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 2,
+    gap: theme.spacing.xs,
+    paddingHorizontal: theme.spacing.md,
+    paddingVertical: theme.spacing.xs,
+    borderRadius: theme.borderRadius.round,
+    backgroundColor: theme.colors.primary,
+    borderWidth: 1,
+    borderColor: theme.colors.primaryDark,
+  },
+  addBtnText: {
+    ...theme.typography.label,
+    color: theme.colors.background,
   },
   loading: {
     ...theme.typography.body,
@@ -144,6 +159,11 @@ const styles = StyleSheet.create({
   empty: {
     ...theme.typography.caption,
     color: theme.colors.textSecondary,
+  },
+  lessonsList: {
+    gap: 0,
+    borderTopWidth: 1,
+    borderTopColor: theme.colors.border,
   },
 });
 

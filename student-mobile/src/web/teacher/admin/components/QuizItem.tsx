@@ -10,14 +10,18 @@ type Props = {
 };
 
 const QuizItem: React.FC<Props> = ({ quiz, onEdit, onDelete }) => {
+  void onEdit;
+
+  const stopAndRun = (event: any, action: () => void) => {
+    event?.stopPropagation?.();
+    action();
+  };
+
   return (
     <View style={styles.row}>
       <Text style={styles.title} numberOfLines={1}>{quiz.title || 'Quiz'}</Text>
       <View style={styles.actions}>
-        <Pressable style={styles.action} onPress={() => onEdit(quiz)}>
-          <Text style={styles.actionText}>Edit</Text>
-        </Pressable>
-        <Pressable style={[styles.action, styles.delete]} onPress={() => onDelete(quiz)}>
+        <Pressable style={[styles.action, styles.delete]} onPress={(event) => stopAndRun(event, () => onDelete(quiz))}>
           <Text style={[styles.actionText, styles.deleteText]}>Delete</Text>
         </Pressable>
       </View>

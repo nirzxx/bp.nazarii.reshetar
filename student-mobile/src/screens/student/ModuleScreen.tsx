@@ -11,9 +11,12 @@ import { useFocusEffect } from '@react-navigation/native';
 import { theme } from 'src/styles/theme';
 import { LessonItem } from 'src/components/LessonItem';
 import { getCourse } from 'src/services/api';
+import { useAuth } from 'src/store/AuthContext';
+import { useLanguage } from 'src/store/LanguageContext';
 import {
   ModuleScreenNavigationProp,
   ModuleScreenRouteProp,
+  ROUTES,
 } from 'src/types/navigation';
 
 type Props = {
@@ -23,37 +26,30 @@ type Props = {
 
 export default function ModuleScreen({ navigation, route }: Props) {
   const { courseId, moduleId } = route.params;
+  const { userId } = useAuth();
+  const { t } = useLanguage();
   const [loading, setLoading] = React.useState(true);
-  const [completedLessons, setCompletedLessons] = React.useState<string[]>([]);
   const [course, setCourse] = React.useState<any>(null);
   const [error, setError] = React.useState<string | null>(null);
 
-  React.useEffect(() => {
-    const loadCourse = async () => {
-      try {
-        setLoading(true);
-        const data = await getCourse(courseId);
-        setCourse(data);
-      } catch (err) {
-        console.error('Error loading course:', err);
-        setError('Failed to load course');
-      } finally {
-        setLoading(false);
-      }
-    };
-    loadCourse();
-  }, [courseId]);
+  const loadCourse = React.useCallback(async () => {
+    try {
+      setLoading(true);
+      const data = await getCourse(courseId, userId || undefined);
+      setCourse(data);
+      setError(null);
+    } catch (err) {
+      console.error('Error loading course:', err);
+      setError(t('moduleFailedLoad'));
+    } finally {
+      setLoading(false);
+    }
+  }, [courseId, t, userId]);
 
-  // Refresh completion status when screen is focused
   useFocusEffect(
     React.useCallback(() => {
-      if (course?.lessons) {
-        const completed = course.lessons
-          .filter((lesson: any) => lesson.completed)
-          .map((lesson: any) => lesson.id);
-        setCompletedLessons(completed);
-      }
-    }, [course])
+      loadCourse();
+    }, [loadCourse])
   );
 
   React.useLayoutEffect(() => {
@@ -76,12 +72,15 @@ export default function ModuleScreen({ navigation, route }: Props) {
     return (
       <View style={styles.centerContainer}>
         <Text style={styles.emptyIcon}>📖</Text>
-        <Text style={styles.emptyText}>{error || 'Module not found'}</Text>
+        <Text style={styles.emptyText}>{error || t('moduleNotFound')}</Text>
       </View>
     );
   }
 
   const lessons = course.lessons || [];
+  const completedLessons = lessons
+    .filter((lesson: any) => lesson.completed)
+    .map((lesson: any) => lesson.id);
   const progress = completedLessons.length / (lessons.length || 1);
 
   return (
@@ -107,29 +106,33 @@ export default function ModuleScreen({ navigation, route }: Props) {
               />
             </View>
             <Text style={styles.progressText}>
-              {completedLessons.length} of {lessons.length || 0} lessons completed
+              {t('moduleProgressTemplate')
+                .replace('{completed}', String(completedLessons.length))
+                .replace('{total}', String(lessons.length || 0))}
             </Text>
           </View>
         </View>
 
-        <View style={styles.lessonsSection}>
-          <Text style={styles.sectionTitle}>Lessons</Text>
-          {lessons.map((lesson: any, index: number) => (
-            <LessonItem
-              key={lesson.id}
-              title={`${index + 1}. ${lesson.title}`}
-              duration={lesson.duration}
-              completed={lesson.completed}
-              onPress={() =>
-                navigation.navigate('Lesson', {
-                  courseId,
-                  moduleId,
-                  lessonId: lesson.id,
-                })
-              }
-            />
-          ))}
-        </View>
+        {lessons.length > 0 && (
+          <View style={styles.lessonsSection}>
+            <Text style={styles.sectionTitle}>{t('moduleLessonsTitle')}</Text>
+            {lessons.map((lesson: any, index: number) => (
+              <LessonItem
+                key={lesson.id}
+                title={`${index + 1}. ${lesson.title}`}
+                duration={lesson.duration}
+                completed={lesson.completed}
+                onPress={() =>
+                  navigation.navigate(ROUTES.LESSON, {
+                    courseId,
+                    moduleId,
+                    lessonId: lesson.id,
+                  })
+                }
+              />
+            ))}
+          </View>
+        )}
       </ScrollView>
     </SafeAreaView>
   );

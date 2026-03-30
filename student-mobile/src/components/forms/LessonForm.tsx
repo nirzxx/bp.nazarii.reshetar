@@ -1,6 +1,5 @@
 import React from 'react';
-import { Box, Button, Stack, TextField } from '@mui/material';
-import { LessonPayload } from 'src/services/api';
+import { View, TextInput, Text, Pressable, StyleSheet } from 'react-native';
 
 export type LessonFormValues = {
   title: string;
@@ -29,12 +28,11 @@ export const LessonForm: React.FC<Props> = ({
     attachment_url: initial?.attachment_url || null,
   });
 
-  const handleChange = (field: keyof LessonFormValues) => (event: React.ChangeEvent<HTMLInputElement>) => {
-    setValues((prev) => ({ ...prev, [field]: event.target.value }));
+  const handleChange = (field: keyof LessonFormValues) => (value: string) => {
+    setValues((prev) => ({ ...prev, [field]: value }));
   };
 
-  const handleSubmit = (event: React.FormEvent) => {
-    event.preventDefault();
+  const handleSubmit = () => {
     if (!values.title.trim()) {
       alert('Please enter lesson title');
       return;
@@ -43,82 +41,89 @@ export const LessonForm: React.FC<Props> = ({
   };
 
   return (
-    <Box component="form" onSubmit={handleSubmit} noValidate>
-      <Stack spacing={2}>
-        <TextField
-          label="Lesson Title"
-          value={values.title}
-          onChange={handleChange('title')}
-          required
-          inputProps={{ maxLength: 160 }}
-          variant="outlined"
-        />
-        <TextField
-          label="Content"
-          value={values.content || ''}
-          onChange={handleChange('content')}
-          multiline
-          minRows={4}
-          variant="outlined"
-        />
-        <TextField
-          label="Attachment URL (optional)"
-          value={values.attachment_url || ''}
-          onChange={handleChange('attachment_url')}
-          placeholder="https://example.com/file.pdf"
-          variant="outlined"
-        />
-        <Stack direction="row" spacing={1}>
-          <Button type="submit" variant="contained" disabled={loading}>
-            {loading ? 'Saving...' : submitLabel}
-          </Button>
-          {onCancel && (
-            <Button variant="outlined" onClick={onCancel}>
-              Cancel
-            </Button>
-          )}
-        </Stack>
-      </Stack>
-    </Box>
+    <View style={styles.container}>
+      <Text style={styles.label}>Lesson Title</Text>
+      <TextInput
+        value={values.title}
+        onChangeText={handleChange('title')}
+        maxLength={160}
+        style={styles.input}
+      />
+
+      <Text style={styles.label}>Content</Text>
+      <TextInput
+        value={values.content || ''}
+        onChangeText={handleChange('content')}
+        multiline
+        style={[styles.input, styles.multiline]}
+      />
+
+      <Text style={styles.label}>Attachment URL (optional)</Text>
+      <TextInput
+        value={values.attachment_url || ''}
+        onChangeText={handleChange('attachment_url')}
+        placeholder="https://example.com/file.pdf"
+        style={styles.input}
+      />
+
+      <View style={styles.actions}>
+        <Pressable style={[styles.button, loading && styles.buttonDisabled]} onPress={handleSubmit} disabled={loading}>
+          <Text style={styles.buttonText}>{loading ? 'Saving...' : submitLabel}</Text>
+        </Pressable>
+        {onCancel && (
+          <Pressable style={[styles.button, styles.secondaryButton]} onPress={onCancel}>
+            <Text style={styles.secondaryButtonText}>Cancel</Text>
+          </Pressable>
+        )}
+      </View>
+    </View>
   );
 };
-            onChange={handleChange('content')}
-            multiline
-            minRows={4}
-          />
-        )}
 
-        {values.type === 'video' && (
-          <TextField
-            label="Video URL"
-            value={values.videoUrl || ''}
-            onChange={handleChange('videoUrl')}
-            placeholder="https://..."
-          />
-        )}
-
-        {values.type === 'quiz' && (
-          <TextField
-            label="Quiz ID"
-            value={values.quizId ? String(values.quizId) : ''}
-            onChange={handleChange('quizId')}
-            placeholder="Numeric quiz id"
-          />
-        )}
-
-        <Stack direction="row" justifyContent="flex-end" spacing={1}>
-          {onCancel && (
-            <Button variant="outlined" onClick={onCancel} disabled={loading}>
-              Cancel
-            </Button>
-          )}
-          <Button type="submit" variant="contained" disabled={loading || !values.title.trim()}>
-            {submitLabel}
-          </Button>
-        </Stack>
-      </Stack>
-    </Box>
-  );
-};
+const styles = StyleSheet.create({
+  container: {
+    gap: 8,
+  },
+  label: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  input: {
+    borderWidth: 1,
+    borderColor: '#ddd',
+    borderRadius: 8,
+    padding: 10,
+    fontSize: 14,
+  },
+  multiline: {
+    minHeight: 120,
+    textAlignVertical: 'top',
+  },
+  actions: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 8,
+  },
+  button: {
+    backgroundColor: '#007AFF',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  buttonDisabled: {
+    opacity: 0.6,
+  },
+  buttonText: {
+    color: '#fff',
+    fontWeight: '600',
+  },
+  secondaryButton: {
+    backgroundColor: '#EEF2FF',
+  },
+  secondaryButtonText: {
+    color: '#1f2937',
+    fontWeight: '600',
+  },
+});
 
 export default LessonForm;

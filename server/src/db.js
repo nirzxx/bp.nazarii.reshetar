@@ -18,17 +18,32 @@ pool.on('connect', (client) => {
 });
 
 export async function initDb() {
-  // Users table
+  // Users table - no username, only ID-based auth
   await pool.query(`
     CREATE TABLE IF NOT EXISTS users (
       id SERIAL PRIMARY KEY,
-      username TEXT UNIQUE NOT NULL,
       password TEXT NOT NULL,
-      email TEXT,
+      email TEXT NOT NULL,
       full_name TEXT,
       role TEXT NOT NULL DEFAULT 'student',
       created_at TIMESTAMP DEFAULT NOW()
     );
+  `);
+
+  // Drop username column if it exists
+  await pool.query('ALTER TABLE users DROP COLUMN IF EXISTS username CASCADE');
+  
+  // Ensure required columns exist
+  await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS email TEXT NOT NULL');
+  await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS full_name TEXT');
+  await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'student'");
+  await pool.query('ALTER TABLE users ADD COLUMN IF NOT EXISTS created_at TIMESTAMP DEFAULT NOW()');
+  
+  // Email-role unique constraint (allows same email for different roles)
+  await pool.query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS users_email_role_unique_idx
+    ON users (LOWER(email), role)
+    WHERE email IS NOT NULL
   `);
   
   await pool.query(`
@@ -36,7 +51,7 @@ export async function initDb() {
       id SERIAL PRIMARY KEY,
       title TEXT NOT NULL,
       description TEXT NOT NULL,
-      teacher TEXT,
+      teacher_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
       password TEXT
     );
   `);
@@ -49,17 +64,24 @@ export async function initDb() {
       attachment_url TEXT
     );
   `);
-  await pool.query('ALTER TABLE courses DROP COLUMN IF EXISTS level');
-  await pool.query('ALTER TABLE courses ADD COLUMN IF NOT EXISTS teacher TEXT');
-  await pool.query('ALTER TABLE lessons ADD COLUMN IF NOT EXISTS attachment_url TEXT');
-  await pool.query('ALTER TABLE lessons ADD COLUMN IF NOT EXISTS quiz_id INTEGER REFERENCES quizzes(id) ON DELETE SET NULL');
+  
+  // Drop old username-based columns
+  await pool.query('ALTER TABLE courses DROP COLUMN IF EXISTS teacher CASCADE');
+  await pool.query('ALTER TABLE courses DROP COLUMN IF EXISTS teacher_username CASCADE');
+  
+  // Drop old text-based enrollment
+  await pool.query('ALTER TABLE enrollments DROP COLUMN IF EXISTS student_username CASCADE');
+  await pool.query('ALTER TABLE enrollments DROP CONSTRAINT IF EXISTS "UNIQUE(student_username, course_id)" CASCADE');
+  await pool.query('ALTER TABLE quiz_attempts DROP COLUMN IF EXISTS student_username CASCADE');
+
+  // Recreate tables with ID-only approach
   await pool.query(`
     CREATE TABLE IF NOT EXISTS enrollments (
       id SERIAL PRIMARY KEY,
-      student_username TEXT NOT NULL,
-      course_id INTEGER REFERENCES courses(id) ON DELETE CASCADE,
+      student_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      course_id INTEGER NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
       enrolled_at TIMESTAMP DEFAULT NOW(),
-      UNIQUE(student_username, course_id)
+      UNIQUE(student_user_id, course_id)
     );
   `);
   await pool.query(`
@@ -99,7 +121,7 @@ export async function initDb() {
     CREATE TABLE IF NOT EXISTS quiz_attempts (
       id SERIAL PRIMARY KEY,
       quiz_id INTEGER REFERENCES quizzes(id) ON DELETE CASCADE,
-      student_username TEXT NOT NULL,
+      student_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       started_at TIMESTAMP DEFAULT NOW(),
       finished_at TIMESTAMP,
       score INTEGER DEFAULT 0
@@ -114,39 +136,41 @@ export async function initDb() {
     );
   `);
 
-  // Seed test data with cat image lesson
-  const existingCourses = await pool.query('SELECT COUNT(*) FROM courses');
-  if (existingCourses.rows[0].count == 0) {
+  // Create indexes
+  await pool.query('CREATE INDEX IF NOT EXISTS idx_courses_teacher_user_id ON courses(teacher_user_id)');
+  await pool.query('CREATE INDEX IF NOT EXISTS idx_enrollments_student_user_id ON enrollments(student_user_id)');
+  await pool.query('CREATE INDEX IF NOT EXISTS idx_quiz_attempts_student_user_id ON quiz_attempts(student_user_id)');
+
+  // Seed test data
+  const existingCourses = await pool.query('SELECT COUNT(*)::int as count FROM courses');
+  if (existingCourses.rows[0].count === 0) {
+    // Create a default teacher user if not exists
+    const { rows: teacherRows } = await pool.query(
+      `SELECT id FROM users WHERE email=$1 AND role=$2 LIMIT 1`,
+      ['teacher1@techlearn.edu', 'teacher']
+    );
+    let teacherId = teacherRows[0]?.id;
+    
+    if (!teacherId) {
+      const teacher = await pool.query(
+        `INSERT INTO users(password, email, full_name, role) 
+         VALUES($1, $2, $3, $4) RETURNING id`,
+        ['teacher123', 'teacher1@techlearn.edu', 'Teacher One', 'teacher']
+      );
+      teacherId = teacher.rows[0].id;
+    }
+
+    // Create course
     const course = await pool.query(
-      'INSERT INTO courses(title, description, teacher) VALUES($1, $2, $3) RETURNING id',
-      ['JavaScript Basics', 'Learn the fundamentals of JavaScript programming', 'Teacher One']
+      'INSERT INTO courses(title, description, teacher_user_id, password) VALUES($1, $2, $3, $4) RETURNING id',
+      ['JavaScript Basics', 'Learn the fundamentals of JavaScript programming', teacherId, null]
     );
     const courseId = course.rows[0].id;
 
-    // Lesson with cat image
-    const catImageContent = `# JavaScript Types
-
-JavaScript has several basic data types:
-
-- String: "Hello, World!"
-- Number: 42, 3.14
-- Boolean: true, false
-- Array: [1, 2, 3, 4]
-- Object: {name: "John", age: 30}
-
-![Cute Programming Cat](https://images.unsplash.com/photo-1574158622682-e40e69881006?w=500&h=400&fit=crop)
-
-Remember: Understanding these basic types is critical for learning JavaScript!`;
-
+    // Lesson with content
     await pool.query(
       'INSERT INTO lessons(course_id, title, content) VALUES($1, $2, $3)',
-      [courseId, 'JavaScript Data Types', catImageContent]
-    );
-
-    // Enroll test user
-    await pool.query(
-      'INSERT INTO enrollments(student_username, course_id) VALUES($1, $2) ON CONFLICT DO NOTHING',
-      ['student1', courseId]
+      [courseId, 'JavaScript Data Types', `# JavaScript Types\n\nJavaScript has several basic data types:\n\n- String: "Hello, World!"\n- Number: 42, 3.14\n- Boolean: true, false\n- Array: [1, 2, 3, 4]\n- Object: {name: "John", age: 30}\n\n![Cute Programming Cat](https://images.unsplash.com/photo-1574158622682-e40e69881006?w=500&h=400&fit=crop)\n\nRemember: Understanding these basic types is critical!`]
     );
   }
 }
@@ -165,22 +189,31 @@ export const db = {
     return course;
   },
   async addCourse(course) {
+    const teacherUserId = course.teacher_user_id ?? course.teacherUserId ?? null;
     const { rows } = await pool.query(
-      'INSERT INTO courses(title, description, teacher) VALUES($1,$2,$3) RETURNING *',
-      [course.title, course.description, course.teacher || null]
+      'INSERT INTO courses(title, description, teacher_user_id, password) VALUES($1,$2,$3,$4) RETURNING *',
+      [course.title, course.description, teacherUserId, course.password ?? null]
     );
     return rows[0];
+  },
+
+  async listCoursesByTeacherUserId(teacherUserId) {
+    const { rows } = await pool.query(
+      'SELECT * FROM courses WHERE teacher_user_id=$1 ORDER BY id DESC',
+      [teacherUserId]
+    );
+    return rows;
   },
   async updateCourse(id, patch) {
     const existing = await this.getCourse(id);
     if (!existing) return null;
     const title = patch.title ?? existing.title;
     const description = patch.description ?? existing.description;
-    const teacher = patch.teacher ?? existing.teacher;
+    const teacher_user_id = patch.teacher_user_id ?? patch.teacherUserId ?? existing.teacher_user_id;
     const password = patch.password !== undefined ? patch.password : existing.password;
     const { rows } = await pool.query(
-      'UPDATE courses SET title=$1, description=$2, teacher=$3, password=$4 WHERE id=$5 RETURNING *',
-      [title, description, teacher, password, id]
+      'UPDATE courses SET title=$1, description=$2, teacher_user_id=$3, password=$4 WHERE id=$5 RETURNING *',
+      [title, description, teacher_user_id, password, id]
     );
     return rows[0];
   },
@@ -216,32 +249,37 @@ export const db = {
     const { rows } = await pool.query('SELECT id, course_id, title, content, attachment_url, quiz_id as "quizId" FROM lessons WHERE id=$1', [id]);
     return rows[0];
   },
-  async enrollStudent(username, courseId) {
+  // ============ Enrollments ============
+  async enrollStudentByUserId(userId, courseId) {
+    const user = await this.getUserById(userId);
+    if (!user) return null;
     const { rows } = await pool.query(
-      'INSERT INTO enrollments(student_username, course_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING *',
-      [username, courseId]
+      'INSERT INTO enrollments(student_user_id, course_id) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING *',
+      [userId, courseId]
     );
     return rows[0];
   },
-  async getEnrollments(username) {
+
+  async getEnrollmentsByUserId(userId) {
     const { rows } = await pool.query(
-      `SELECT c.* FROM courses c 
-       JOIN enrollments e ON c.id = e.course_id 
-       WHERE e.student_username=$1 
+      `SELECT c.* FROM courses c
+       JOIN enrollments e ON c.id = e.course_id
+       WHERE e.student_user_id=$1
        ORDER BY e.enrolled_at DESC`,
-      [username]
+      [userId]
     );
     return rows;
   },
-  async isEnrolled(username, courseId) {
+
+  async isEnrolledByUserId(userId, courseId) {
     const { rows } = await pool.query(
-      'SELECT * FROM enrollments WHERE student_username=$1 AND course_id=$2',
-      [username, courseId]
+      'SELECT 1 FROM enrollments WHERE student_user_id=$1 AND course_id=$2 LIMIT 1',
+      [userId, courseId]
     );
     return rows.length > 0;
   },
 
-  // Quizzes
+  // ============ Quizzes ============
   async listQuizzes(courseId) {
     const { rows } = await pool.query(
       'SELECT * FROM quizzes WHERE course_id=$1 ORDER BY id DESC',
@@ -294,6 +332,7 @@ export const db = {
     await pool.query('DELETE FROM quizzes WHERE id=$1', [id]);
   },
 
+  // ============ Questions ============
   async addQuestion(quizId, payload) {
     const { rows } = await pool.query(
       'INSERT INTO questions(quiz_id, text) VALUES($1,$2) RETURNING *',
@@ -315,6 +354,7 @@ export const db = {
     await pool.query('DELETE FROM questions WHERE id=$1', [id]);
   },
 
+  // ============ Answers ============
   async addAnswer(questionId, payload) {
     const { rows } = await pool.query(
       'INSERT INTO answers(question_id, text, is_correct) VALUES($1,$2,$3) RETURNING *',
@@ -340,7 +380,7 @@ export const db = {
     await pool.query('DELETE FROM answers WHERE id=$1', [id]);
   },
 
-  // Tiles
+  // ============ Tiles ============
   async listTiles(quizId) {
     const { rows } = await pool.query(
       'SELECT * FROM quiz_tiles WHERE quiz_id=$1 ORDER BY position ASC, id ASC',
@@ -388,38 +428,66 @@ export const db = {
     await pool.query('DELETE FROM quiz_tiles WHERE id=$1', [id]);
   },
 
-  // Users
-  async createUser(username, password, email, fullName, role = 'student') {
+  // ============ Users ============
+  async createUser(password, email, fullName, role = 'student') {
+    const normalizedEmail = String(email || '').trim().toLowerCase();
+    
+    // Check if this (email, role) pair already exists
+    const existing = await this.getUserByEmailAndRole(email, role);
+    if (existing) return null; // Error: duplicate
+
     const { rows } = await pool.query(
-      'INSERT INTO users(username, password, email, full_name, role) VALUES($1,$2,$3,$4,$5) RETURNING *',
-      [username, password, email, fullName, role]
+      'INSERT INTO users(password, email, full_name, role) VALUES($1,$2,$3,$4) RETURNING *',
+      [password, normalizedEmail, fullName, role]
     );
     return rows[0];
   },
 
-  async getUserByUsername(username) {
-    const { rows } = await pool.query('SELECT * FROM users WHERE username=$1', [username]);
+  async getUserById(id) {
+    const { rows } = await pool.query('SELECT * FROM users WHERE id=$1 LIMIT 1', [id]);
+    return rows[0];
+  },
+
+  async getUserByEmail(email) {
+    const normalizedEmail = String(email || '').trim().toLowerCase();
+    const { rows } = await pool.query('SELECT * FROM users WHERE LOWER(email)=LOWER($1) LIMIT 1', [normalizedEmail]);
+    return rows[0];
+  },
+
+  async getUsersByEmail(email) {
+    const normalizedEmail = String(email || '').trim().toLowerCase();
+    const { rows } = await pool.query('SELECT * FROM users WHERE LOWER(email)=LOWER($1) ORDER BY id ASC', [normalizedEmail]);
+    return rows;
+  },
+
+  async getUserByEmailAndRole(email, role) {
+    const normalizedEmail = String(email || '').trim().toLowerCase();
+    const normalizedRole = String(role || '').trim().toLowerCase();
+    const { rows } = await pool.query(
+      'SELECT * FROM users WHERE LOWER(email)=LOWER($1) AND LOWER(role)=LOWER($2) LIMIT 1',
+      [normalizedEmail, normalizedRole]
+    );
     return rows[0];
   },
 
   async getAllUsers() {
-    const { rows } = await pool.query('SELECT id, username, email, full_name, role, created_at FROM users');
+    const { rows } = await pool.query('SELECT id, email, full_name, role, created_at FROM users');
     return rows;
   },
 
-  async updateUserPassword(username, newPassword) {
+  async updateUserPasswordById(userId, newPassword) {
     const { rows } = await pool.query(
-      'UPDATE users SET password=$1 WHERE username=$2 RETURNING *',
-      [newPassword, username]
+      'UPDATE users SET password=$1 WHERE id=$2 RETURNING *',
+      [newPassword, userId]
     );
     return rows[0];
   },
 
-  // Attempts
-  async submitAttempt(quizId, username, answers) {
+  // ============ Quiz Attempts ============
+  async submitAttempt(quizId, studentUserId, answers) {
     const { rows: attemptRows } = await pool.query(
-      'INSERT INTO quiz_attempts(quiz_id, student_username, started_at, finished_at) VALUES($1,$2,NOW(),NOW()) RETURNING *',
-      [quizId, username]
+      'INSERT INTO quiz_attempts(quiz_id, student_user_id, started_at, finished_at) VALUES($1,$2,NOW(),NOW()) RETURNING *',
+      [quizId, studentUserId]
     );
     const attempt = attemptRows[0];
     let correct = 0;
@@ -439,4 +507,4 @@ export const db = {
     await pool.query('UPDATE quiz_attempts SET score=$1 WHERE id=$2', [correct, attempt.id]);
     return { attemptId: attempt.id, score: correct, total };
   }
-};
+}

@@ -28,6 +28,10 @@ dist/
 build/
 .next/
 out/
+**/.expo/
+
+# Local temporary diagnostics
+_student_typecheck*.log
 
 # Testing
 coverage/
@@ -48,6 +52,7 @@ ldap_data/
 ldap_config/
 
 # Backup файли
+backup/
 *.backup
 *.bak
 *.sql

@@ -39,4 +39,14 @@ export type AttemptResult = {
   attemptId: number;
   score: number;
   total: number;
+  alreadyCompleted?: boolean;
+};
+
+export type AttemptStatus = {
+  completed: boolean;
+  attemptId?: number;
+  score?: number;
+  total?: number;
+  passed?: boolean;
+  percentage?: number;
 };

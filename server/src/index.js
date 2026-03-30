@@ -3,29 +3,73 @@ import path from 'path';
 import multer from 'multer';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import jwt from 'jsonwebtoken';
 import { db, initDb } from './db.js';
 
-// LDAP auth (mock version) - fallback for demo users
+// DEMO users by email only
 const mockUsers = {
-  student1: { password: 'student123', role: 'student', email: 'student1@techlearn.edu', fullName: 'Student One' },
-  student2: { password: 'student123', role: 'student', email: 'student2@techlearn.edu', fullName: 'Student Two' },
-  teacher1: { password: 'teacher123', role: 'teacher', email: 'teacher1@techlearn.edu', fullName: 'Teacher One' },
-  teacher2: { password: 'teacher123', role: 'teacher', email: 'teacher2@techlearn.edu', fullName: 'Teacher Two' },
+  'student1@techlearn.edu': { password: 'student123', role: 'student', fullName: 'Student One' },
+  'student2@techlearn.edu': { password: 'student123', role: 'student', fullName: 'Student Two' },
+  'teacher1@techlearn.edu': { password: 'teacher123', role: 'teacher', fullName: 'Teacher One' },
+  'teacher2@techlearn.edu': { password: 'teacher123', role: 'teacher', fullName: 'Teacher Two' },
 };
 
-async function authenticate(username, password) {
-  // First check database
-  const user = await db.getUserByUsername(username);
-  if (user) {
-    if (user.password !== password) return { ok: false, error: 'Invalid password' };
-    return { ok: true, role: user.role, email: user.email, fullName: user.full_name };
+const ACCESS_TOKEN_SECRET = process.env.JWT_ACCESS_SECRET || 'tech-elearn-access-secret';
+const REFRESH_TOKEN_SECRET = process.env.JWT_REFRESH_SECRET || 'tech-elearn-refresh-secret';
+const ACCESS_TOKEN_TTL = process.env.JWT_ACCESS_TTL || '15m';
+const REFRESH_TOKEN_TTL = process.env.JWT_REFRESH_TTL || '7d';
+const issuedRefreshTokens = new Set();
+
+function buildAuthPayload({ role, email, userId }) {
+  return {
+    role,
+    email: String(email || '').trim().toLowerCase(),
+    userId: userId ?? null,
+  };
+}
+
+function signAccessToken(payload) {
+  return jwt.sign(payload, ACCESS_TOKEN_SECRET, { expiresIn: ACCESS_TOKEN_TTL });
+}
+
+function signRefreshToken(payload) {
+  return jwt.sign(payload, REFRESH_TOKEN_SECRET, { expiresIn: REFRESH_TOKEN_TTL });
+}
+
+function parseAuthHeader(req) {
+  const header = req.headers.authorization || '';
+  const match = header.match(/^Bearer\s+(.+)$/i);
+  if (!match) return null;
+  try {
+    return jwt.verify(match[1], ACCESS_TOKEN_SECRET);
+  } catch (_err) {
+    return null;
   }
-  
+}
+
+function isNumericId(value) {
+  return /^\d+$/.test(String(value || ''));
+}
+
+async function authenticate(email, password) {
+  // First check database (same email can exist for multiple roles)
+  const users = await db.getUsersByEmail(email);
+  if (users.length > 0) {
+    const matched = users.find((u) => u.password === password);
+    if (!matched) return { ok: false, error: 'Invalid password' };
+    return {
+      ok: true,
+      userId: matched.id,
+      role: matched.role,
+      email: matched.email,
+      fullName: matched.full_name,
+    };
+  }
   // Fallback to mock users for demo accounts
-  const mockUser = mockUsers[username];
+  const mockUser = mockUsers[email];
   if (!mockUser) return { ok: false, error: 'User not found' };
   if (mockUser.password !== password) return { ok: false, error: 'Invalid password' };
-  return { ok: true, role: mockUser.role, email: mockUser.email, fullName: mockUser.fullName };
+  return { ok: true, userId: null, role: mockUser.role, email, fullName: mockUser.fullName };
 }
 
 const app = express();
@@ -54,84 +98,115 @@ const storage = multer.diskStorage({
 const upload = multer({ storage });
 
 app.post('/auth/login', async (req, res) => {
-  const { username, password } = req.body;
-  console.log('🔐 Login attempt:', username);
-  const result = await authenticate(username, password);
+  const { email, password } = req.body;
+  console.log('🔐 Login attempt:', email);
+  const result = await authenticate(email, password);
   if (!result.ok) {
-    console.log('❌ Login failed:', username, result.error);
+    console.log('❌ Login failed:', email, result.error);
     return res.status(401).json({ error: 'Invalid credentials' });
   }
-  console.log('✅ Login successful:', username);
-  res.json({ 
+
+  const tokenPayload = buildAuthPayload({
     role: result.role,
+    email: result.email || email,
+    userId: result.userId,
+  });
+  const accessToken = signAccessToken(tokenPayload);
+  const refreshToken = signRefreshToken(tokenPayload);
+  issuedRefreshTokens.add(refreshToken);
+
+  console.log('✅ Login successful:', email);
+  res.json({
+    role: result.role,
+    userId: tokenPayload.userId,
     email: result.email || null,
-    fullName: result.fullName || null
+    fullName: result.fullName || null,
+    accessToken,
+    refreshToken,
   });
 });
 
-app.post('/auth/change-password', async (req, res) => {
-  const { username, currentPassword, newPassword } = req.body;
-
-  if (!username || !currentPassword || !newPassword) {
-    return res.status(400).json({ error: 'All fields are required' });
+app.post('/auth/refresh', async (req, res) => {
+  const { refreshToken } = req.body || {};
+  if (!refreshToken) {
+    return res.status(400).json({ error: 'Refresh token required' });
   }
 
-  // Check if user exists and password is correct
-  const user = await db.getUserByUsername(username);
-  const mockUser = mockUsers[username];
-
-  let existingUser = user || mockUser;
-  if (!existingUser) {
-    return res.status(401).json({ error: 'User not found' });
+  if (!issuedRefreshTokens.has(refreshToken)) {
+    return res.status(401).json({ error: 'Invalid refresh token' });
   }
 
-  if (existingUser.password !== currentPassword) {
-    return res.status(401).json({ error: 'Current password is incorrect' });
-  }
-
-  if (newPassword.length < 6) {
-    return res.status(400).json({ error: 'New password must be at least 6 characters' });
-  }
-
-  // Update password in database if user exists there
-  if (user) {
-    try {
-      await db.updateUserPassword(username, newPassword);
-      res.json({ message: 'Password changed successfully' });
-    } catch (error) {
-      console.error('Password update error:', error);
-      res.status(500).json({ error: 'Failed to update password' });
+  try {
+    const decoded = jwt.verify(refreshToken, REFRESH_TOKEN_SECRET);
+    const dbUser =  decoded.userId ? await db.getUserById(decoded.userId) : null;
+    if (!dbUser && !mockUsers[decoded.email]) {
+      throw new Error('User not found');
     }
-  } else {
-    // Update mock user
-    mockUsers[username].password = newPassword;
-    res.json({ message: 'Password changed successfully' });
+
+    const payload = buildAuthPayload({
+      role: decoded.role,
+      email: decoded.email,
+      userId: dbUser?.id ?? null,
+    });
+    const fullName = dbUser?.full_name || mockUsers[decoded.email]?.fullName || null;
+
+    issuedRefreshTokens.delete(refreshToken);
+    const nextAccessToken = signAccessToken(payload);
+    const nextRefreshToken = signRefreshToken(payload);
+    issuedRefreshTokens.add(nextRefreshToken);
+
+    return res.json({
+      role: payload.role,
+      userId: payload.userId,
+      email: payload.email || null,
+      fullName,
+      accessToken: nextAccessToken,
+      refreshToken: nextRefreshToken,
+    });
+  } catch (_err) {
+    issuedRefreshTokens.delete(refreshToken);
+    return res.status(401).json({ error: 'Invalid refresh token' });
   }
 });
 
+app.post('/auth/change-password', async (req, res) => {
+  const auth = parseAuthHeader(req);
+  if (!auth?.userId) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+
+  const { currentPassword, newPassword } = req.body;
+  if (!currentPassword || !newPassword) {
+    return res.status(400).json({ error: 'Current and new passwords required' });
+  }
+
+  const user = await db.getUserById(auth.userId);
+  if (!user) {
+    return res.status(404).json({ error: 'User not found' });
+  }
+
+  if (user.password !== currentPassword) {
+    return res.status(401).json({ error: 'Current password is incorrect' });
+  }
+
+  await db.updateUserPasswordById(auth.userId, newPassword);
+  res.json({ success: true });
+});
+
 app.post('/auth/register', async (req, res) => {
-  const { username, password, email, fullName } = req.body;
+  console.log('REGISTER req.body:', req.body);
+  const { password, email, fullName, registrationCode } = req.body;
+  console.log('REGISTER fields:', { password, email, fullName, registrationCode });
 
   // Validation
-  if (!username || !password || !email || !fullName) {
+  if (!fullName || !password || !email) {
     return res.status(400).json({ error: 'All fields are required' });
   }
 
-  // Check if username already exists in database
-  const existingUser = await db.getUserByUsername(username);
-  if (existingUser) {
-    return res.status(409).json({ error: 'Username already exists' });
-  }
-
-  // Check mock users too
-  if (mockUsers[username]) {
-    return res.status(409).json({ error: 'Username already exists' });
-  }
-
-  // Validate Latin characters (username and fullName)
+  // Validate Latin characters (fullName)
   const latinOnlyRegex = /^[a-zA-Z0-9_.\- ]+$/;
-  if (!latinOnlyRegex.test(username) || !latinOnlyRegex.test(fullName)) {
-    return res.status(400).json({ error: 'Username and full name must contain only Latin characters' });
+  if (!latinOnlyRegex.test(fullName)) {
+    return res.status(400).json({ error: 'Full name must contain only Latin characters' });
   }
 
   // Validate email format
@@ -145,13 +220,36 @@ app.post('/auth/register', async (req, res) => {
     return res.status(400).json({ error: 'Password must be at least 6 characters' });
   }
 
+  // Determine role
+  const teacherCode = process.env.TEACHER_REGISTRATION_CODE || 'TUKE';
+  const studentCode = process.env.STUDENT_REGISTRATION_CODE || 'student+';
+  let role = 'student';
+  if (registrationCode === teacherCode) {
+    role = 'teacher';
+  } else if (registrationCode && registrationCode !== studentCode) {
+    return res.status(403).json({ error: 'Invalid teacher registration code' });
+  }
+
+  // One email can be both teacher and student, but cannot be duplicated in the same role.
+  const existingSameRoleUser = await db.getUserByEmailAndRole(email, role);
+  if (existingSameRoleUser) {
+    return res.status(409).json({ error: `Email already exists for role: ${role}` });
+  }
+
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+  const existingMockUser = mockUsers[normalizedEmail];
+  if (existingMockUser && String(existingMockUser.role || '').toLowerCase() === role) {
+    return res.status(409).json({ error: `Email already exists for role: ${role}` });
+  }
+
   // Save user to database
   try {
-    const newUser = await db.createUser(username, password, email, fullName, 'student');
-    console.log('✅ User registered successfully:', username, newUser);
+    const newUser = await db.createUser(password, email, fullName, role);
+    console.log('✅ User registered successfully:', email, newUser);
     res.status(201).json({
       message: 'Registration successful',
-      username: newUser.username,
+      email: newUser.email,
+      fullName: newUser.full_name,
       role: newUser.role
     });
   } catch (error) {
@@ -185,24 +283,69 @@ app.get('/courses', async (_req, res) => {
   res.json(await db.listCourses());
 });
 
+// Teacher dashboard endpoints - use teacher_user_id
+app.get('/courses/mine', async (req, res) => {
+  const auth = parseAuthHeader(req);
+  if (!auth?.userId) {
+    return res.json([]);
+  }
+  const courses = await db.listCoursesByTeacherUserId(Number(auth.userId));
+  res.json(courses);
+});
+
+app.get('/courses/mine/stats', async (req, res) => {
+  const auth = parseAuthHeader(req);
+  if (!auth?.userId) {
+    return res.json({
+      coursesCount: 0,
+      studentsCount: 0,
+      enrollmentsCount: 0,
+    });
+  }
+
+  const courses = await db.listCoursesByTeacherUserId(Number(auth.userId));
+  res.json({
+    coursesCount: courses.length,
+    studentsCount: 0,
+    enrollmentsCount: 0,
+  });
+});
+
 app.get('/courses/:id', async (req, res) => {
+  if (!isNumericId(req.params.id)) {
+    return res.status(404).json({ error: 'Not found' });
+  }
   const course = await db.getCourse(req.params.id);
   if (!course) return res.status(404).json({ error: 'Not found' });
   res.json(course);
 });
 
 app.post('/courses', async (req, res) => {
-  const course = await db.addCourse(req.body);
+  const auth = parseAuthHeader(req);
+  if (!auth?.userId) {
+    return res.status(401).json({ error: 'Only authenticated users can create courses' });
+  }
+  const payload = {
+    ...req.body,
+    teacher_user_id: Number(auth.userId),
+  };
+  const course = await db.addCourse(payload);
   res.status(201).json(course);
 });
 
 app.patch('/courses/:id', async (req, res) => {
+  if (!isNumericId(req.params.id)) {
+    return res.status(404).json({ error: 'Not found' });
+  }
   const updated = await db.updateCourse(req.params.id, req.body);
   if (!updated) return res.status(404).json({ error: 'Not found' });
   res.json(updated);
 });
 
 app.delete('/courses/:id', async (req, res) => {
+  if (!isNumericId(req.params.id)) {
+    return res.status(404).json({ error: 'Not found' });
+  }
   await db.removeCourse(req.params.id);
   res.status(204).end();
 });
@@ -237,8 +380,16 @@ app.delete('/lessons/:id', async (req, res) => {
 });
 
 app.post('/enrollments', async (req, res) => {
-  const { username, courseId, password } = req.body;
-  
+  const auth = parseAuthHeader(req);
+  if (!auth?.userId) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+
+  const { courseId, password } = req.body;
+  if (!courseId) {
+    return res.status(400).json({ error: 'courseId required' });
+  }
+
   // Get course to check if it has a password
   const course = await db.getCourse(courseId);
   if (!course) {
@@ -251,17 +402,25 @@ app.post('/enrollments', async (req, res) => {
   }
 
   // Enroll student
-  const enrollment = await db.enrollStudent(username, courseId);
+  const enrollment = await db.enrollStudentByUserId(Number(auth.userId), courseId);
   res.status(201).json(enrollment || { message: 'Already enrolled' });
 });
 
-app.get('/enrollments/:username', async (req, res) => {
-  const courses = await db.getEnrollments(req.params.username);
+app.get('/enrollments', async (req, res) => {
+  const auth = parseAuthHeader(req);
+  if (!auth?.userId) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+  const courses = await db.getEnrollmentsByUserId(Number(auth.userId));
   res.json(courses);
 });
 
-app.get('/enrollments/:username/:courseId', async (req, res) => {
-  const enrolled = await db.isEnrolled(req.params.username, req.params.courseId);
+app.get('/enrollments/:courseId', async (req, res) => {
+  const auth = parseAuthHeader(req);
+  if (!auth?.userId) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+  const enrolled = await db.isEnrolledByUserId(Number(auth.userId), req.params.courseId);
   res.json({ enrolled });
 });
 
@@ -412,9 +571,13 @@ app.delete('/tiles/:id', async (req, res) => {
 
 // Attempts
 app.post('/quizzes/:id/attempts', async (req, res) => {
-  const { username, answers } = req.body;
-  if (!username) return res.status(400).json({ error: 'username required' });
-  const result = await db.submitAttempt(req.params.id, username, answers || []);
+  const auth = parseAuthHeader(req);
+  if (!auth?.userId) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+
+  const { answers } = req.body;
+  const result = await db.submitAttempt(req.params.id, Number(auth.userId), answers || []);
   res.status(201).json(result);
 });
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, Button, TextInput, StyleSheet, Alert, TouchableOpacity, ScrollView, Linking, Platform, Animated, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, StyleSheet, Alert, TouchableOpacity, ScrollView, Platform, Animated, ActivityIndicator } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { addCourse, getCourse, updateCourse, removeCourse } from 'src/store/courses';
 import { listQuizzes, createQuiz } from 'src/store/quizzes';
@@ -21,7 +21,7 @@ export default function TeacherCourseEditScreen({ route, navigation }: any) {
   const [activeUploadModule, setActiveUploadModule] = React.useState<string | null>(null);
   const [currentTitle, setCurrentTitle] = React.useState('');
   const [currentDescription, setCurrentDescription] = React.useState('');
-  const [quizzes, setQuizzes] = React.useState<any[]>([]);
+  const [, setQuizzes] = React.useState<any[]>([]);
   const [editingQuizzes, setEditingQuizzes] = React.useState<Record<string, any>>({});
   const [saveStatus, setSaveStatus] = React.useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const scaleAnim = React.useRef(new Animated.Value(1)).current;
@@ -188,12 +188,6 @@ export default function TeacherCourseEditScreen({ route, navigation }: any) {
     setModules(prev => prev.filter(m => m.id !== moduleId));
   };
 
-  const loadQuizForBlock = async (blockId: string, quizId: number) => {
-    const { getQuiz } = await import('src/store/quizzes');
-    const quiz = await getQuiz(quizId);
-    setEditingQuizzes(prev => ({ ...prev, [blockId]: quiz }));
-  };
-
   const createNewQuizForBlock = async (blockId: string, moduleId: string) => {
     if (!id) return;
     try {
@@ -218,42 +212,6 @@ export default function TeacherCourseEditScreen({ route, navigation }: any) {
     } catch (e: any) {
       Alert.alert('Error', 'Failed to create quiz: ' + e.message);
     }
-  };
-
-  const addQuestionToQuiz = async (blockId: string, quizId: number) => {
-    const { addQuestion } = await import('src/store/quizzes');
-    await addQuestion(quizId, 'New Question');
-    await loadQuizForBlock(blockId, quizId);
-  };
-
-  const updateQuestionText = async (blockId: string, quizId: number, questionId: number, text: string) => {
-    const { patchQuestion } = await import('src/store/quizzes');
-    await patchQuestion(questionId, text);
-    await loadQuizForBlock(blockId, quizId);
-  };
-
-  const deleteQuestion = async (blockId: string, quizId: number, questionId: number) => {
-    const { removeQuestion } = await import('src/store/quizzes');
-    await removeQuestion(questionId);
-    await loadQuizForBlock(blockId, quizId);
-  };
-
-  const addAnswerToQuestion = async (blockId: string, quizId: number, questionId: number) => {
-    const { addAnswer } = await import('src/store/quizzes');
-    await addAnswer(questionId, 'New Answer', false);
-    await loadQuizForBlock(blockId, quizId);
-  };
-
-  const updateAnswerData = async (blockId: string, quizId: number, answerId: number, updates: any) => {
-    const { patchAnswer } = await import('src/store/quizzes');
-    await patchAnswer(answerId, updates);
-    await loadQuizForBlock(blockId, quizId);
-  };
-
-  const deleteAnswer = async (blockId: string, quizId: number, answerId: number) => {
-    const { removeAnswer } = await import('src/store/quizzes');
-    await removeAnswer(answerId);
-    await loadQuizForBlock(blockId, quizId);
   };
 
   React.useEffect(() => {
@@ -430,7 +388,7 @@ export default function TeacherCourseEditScreen({ route, navigation }: any) {
           <Text style={styles.sectionTitle}>Course Information</Text>
           <CourseForm 
             initial={course} 
-            onSubmit={(data, title, description) => {
+            onSubmit={(_data, title, description) => {
               setCurrentTitle(title);
               setCurrentDescription(description);
             }} 

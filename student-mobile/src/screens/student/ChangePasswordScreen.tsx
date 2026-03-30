@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   View,
   Text,
@@ -12,9 +12,10 @@ import { theme } from 'src/styles/theme';
 import { ScreenContainer } from 'src/components/ScreenContainer';
 import { PrimaryButton } from 'src/components/Buttons';
 import { useAuth } from 'src/store/AuthContext';
+import { logFail, logSuccess } from 'src/utils/actionLogger';
 
 const ChangePasswordScreen = ({ navigation }: any) => {
-  const { username } = useAuth();
+  const { userId } = useAuth();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -46,22 +47,24 @@ const ChangePasswordScreen = ({ navigation }: any) => {
       }
 
       setLoading(true);
+      if (!userId) {
+        throw new Error('You are not logged in');
+      }
+
+      // Call API to change password (backend will use JWT token for authentication)
       const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:4000';
       const res = await fetch(`${API_URL}/auth/change-password`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          username,
-          currentPassword,
-          newPassword,
-        }),
+        body: JSON.stringify({ currentPassword, newPassword }),
       });
 
-      const data = await res.json();
-
       if (!res.ok) {
+        const data = await res.json();
         throw new Error(data.error || 'Failed to change password');
       }
+
+      logSuccess('CHANGE_PASSWORD');
 
       Alert.alert('Success', 'Password changed successfully', [
         {
@@ -70,6 +73,7 @@ const ChangePasswordScreen = ({ navigation }: any) => {
         },
       ]);
     } catch (e: any) {
+      logFail('CHANGE_PASSWORD');
       setError(e.message);
     } finally {
       setLoading(false);

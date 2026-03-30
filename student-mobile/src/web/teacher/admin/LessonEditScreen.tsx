@@ -5,9 +5,11 @@ import { theme } from 'src/styles/theme';
 
 type Block = {
   id: string;
-  type: 'text' | 'image';
+  type: 'text' | 'image' | 'code';
   content?: string;
   url?: string;
+  code?: string;
+  language?: string;
 };
 
 type Props = {
@@ -15,8 +17,22 @@ type Props = {
   route: any;
 };
 
+const LANGUAGE_OPTIONS = [
+  { value: 'js', label: 'JavaScript' },
+  { value: 'ts', label: 'TypeScript' },
+  { value: 'python', label: 'Python' },
+  { value: 'java', label: 'Java' },
+  { value: 'html', label: 'HTML' },
+  { value: 'css', label: 'CSS' },
+  { value: 'json', label: 'JSON' },
+  { value: 'bash', label: 'Bash' },
+  { value: 'sql', label: 'SQL' },
+  { value: 'cpp', label: 'C++' },
+  { value: 'csharp', label: 'C#' },
+];
+
 export default function LessonEditScreen({ navigation, route }: Props) {
-  const { lesson, courseId, onSave } = route.params;
+  const { lesson, onSave, onOpenQuiz } = route.params;
   const [title, setTitle] = React.useState(lesson?.title || '');
   const [blocks, setBlocks] = React.useState<Block[]>([]);
   const [submitting, setSubmitting] = React.useState(false);
@@ -77,6 +93,16 @@ export default function LessonEditScreen({ navigation, route }: Props) {
     setBlocks([...blocks, newBlock]);
   };
 
+  const addCodeBlock = () => {
+    const newBlock: Block = {
+      id: Date.now().toString(),
+      type: 'code',
+      code: '',
+      language: 'js',
+    };
+    setBlocks([...blocks, newBlock]);
+  };
+
   const updateBlock = (id: string, updates: Partial<Block>) => {
     setBlocks(blocks.map(b => (b.id === id ? { ...b, ...updates } : b)));
   };
@@ -118,6 +144,20 @@ export default function LessonEditScreen({ navigation, route }: Props) {
     }
   };
 
+  const handleOpenQuiz = async () => {
+    if (!lesson?.id) {
+      Alert.alert('Info', 'Save the lesson first, then open quiz editor.');
+      return;
+    }
+
+    if (typeof onOpenQuiz === 'function') {
+      await onOpenQuiz(lesson.id);
+      return;
+    }
+
+    Alert.alert('Info', 'Quiz action is not available.');
+  };
+
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
@@ -136,8 +176,12 @@ export default function LessonEditScreen({ navigation, route }: Props) {
             <Pressable style={[styles.addBtn, { marginRight: theme.spacing.sm }]} onPress={addTextBlock}>
               <Text style={styles.addBtnText}>+ Text</Text>
             </Pressable>
-            <Pressable style={styles.addBtn} onPress={addImageBlock}>
+            <Pressable style={[styles.addBtn, { marginRight: theme.spacing.sm }]} onPress={addImageBlock}>
               <Text style={styles.addBtnText}>+ Image</Text>
+            </Pressable>            <Pressable style={[styles.addBtn, { marginRight: theme.spacing.md }]} onPress={addCodeBlock}>
+              <Text style={styles.addBtnText}>Code</Text>
+            </Pressable>            <Pressable style={styles.addBtn} onPress={handleOpenQuiz}>
+              <Text style={styles.addBtnText}>+ Quiz</Text>
             </Pressable>
           </View>
         </View>
@@ -154,7 +198,7 @@ export default function LessonEditScreen({ navigation, route }: Props) {
           <View key={block.id} style={styles.block}>
             <View style={styles.blockHeader}>
               <Text style={styles.blockType}>
-                {block.type === 'text' ? '📝 Text' : '🖼️ Image'}
+                {block.type === 'text' ? '📝 Text' : block.type === 'image' ? '🖼️ Image' : '💻 Code'}
               </Text>
               <View style={styles.blockActions}>
                 {index > 0 && (
@@ -182,7 +226,7 @@ export default function LessonEditScreen({ navigation, route }: Props) {
                 style={styles.textInput}
                 multiline
               />
-            ) : (
+            ) : block.type === 'image' ? (
               <View>
                 <TextInput
                   value={block.url || ''}
@@ -198,6 +242,38 @@ export default function LessonEditScreen({ navigation, route }: Props) {
                     resizeMode="contain"
                   />
                 )}
+              </View>
+            ) : (
+              <View>
+                <Text style={styles.label}>Language</Text>
+                <View style={styles.pickerContainer}>
+                  {LANGUAGE_OPTIONS.map((lang) => (
+                    <Pressable
+                      key={lang.value}
+                      style={[
+                        styles.languageChip,
+                        block.language === lang.value && styles.languageChipSelected
+                      ]}
+                      onPress={() => updateBlock(block.id, { language: lang.value })}
+                    >
+                      <Text style={[
+                        styles.languageChipText,
+                        block.language === lang.value && styles.languageChipTextSelected
+                      ]}>
+                        {lang.label}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <Text style={styles.label}>Code</Text>
+                <TextInput
+                  value={block.code || ''}
+                  onChangeText={(text) => updateBlock(block.id, { code: text })}
+                  placeholder="Paste code here..."
+                  placeholderTextColor={theme.colors.textTertiary}
+                  style={[styles.textInput, { fontFamily: 'monospace' }]}
+                  multiline
+                />
               </View>
             )}
           </View>
@@ -318,6 +394,32 @@ const styles = StyleSheet.create({
   deleteBtnText: {
     fontSize: theme.typography.caption.fontSize,
     color: theme.colors.background,
+  },
+  pickerContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: theme.spacing.xs,
+    marginBottom: theme.spacing.md,
+  },
+  languageChip: {
+    paddingVertical: theme.spacing.xs,
+    paddingHorizontal: theme.spacing.md,
+    borderRadius: theme.borderRadius.sm,
+    backgroundColor: theme.colors.backgroundSecondary,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  languageChipSelected: {
+    backgroundColor: theme.colors.primary,
+    borderColor: theme.colors.primary,
+  },
+  languageChipText: {
+    fontSize: theme.typography.caption.fontSize,
+    color: theme.colors.textSecondary,
+  },
+  languageChipTextSelected: {
+    color: theme.colors.background,
+    fontWeight: '600',
   },
   textInput: {
     ...theme.typography.body,

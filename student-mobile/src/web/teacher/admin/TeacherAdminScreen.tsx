@@ -73,12 +73,12 @@ const TeacherAdminScreen: React.FC<any> = (props) => {
   }, []);
 
   const loadQuizzesForLessons = React.useCallback(async (lessonList: LessonItemData[]) => {
-    const pairs = await Promise.all(lessonList.map(async (lesson) => {
+    const pairs = await Promise.all(lessonList.map(async (lesson): Promise<[string | number, Quiz[]]> => {
       try {
         const qs = await apiJson<Quiz[]>(`/quizzes?lessonId=${lesson.id}`);
-        return [lesson.id, Array.isArray(qs) ? qs : []] as const;
+        return [lesson.id, Array.isArray(qs) ? qs : []];
       } catch (e) {
-        return [lesson.id, []] as const;
+        return [lesson.id, []];
       }
     }));
     const map: Record<string | number, Quiz[]> = {};
@@ -144,6 +144,7 @@ const TeacherAdminScreen: React.FC<any> = (props) => {
       lesson: null,
       courseId: selectedCourse.id,
       onSave: (lessonData: any) => handleSaveLessonFromEditor(lessonData, null),
+      onOpenQuiz: async (lessonId: string | number) => handleOpenQuizFromLessonEditor(lessonId),
     });
   };
 
@@ -152,6 +153,7 @@ const TeacherAdminScreen: React.FC<any> = (props) => {
       lesson,
       courseId: selectedCourse?.id,
       onSave: (lessonData: any) => handleSaveLessonFromEditor(lessonData, lesson.id),
+      onOpenQuiz: async (lessonId: string | number) => handleOpenQuizFromLessonEditor(lessonId),
     });
   };
 
@@ -182,6 +184,28 @@ const TeacherAdminScreen: React.FC<any> = (props) => {
       await loadLessons(selectedCourse.id);
     } catch (error) {
       console.error('Error saving lesson:', error);
+      alert('Error: ' + (error instanceof Error ? error.message : String(error)));
+    }
+  };
+
+  const handleOpenQuizFromLessonEditor = async (lessonId: string | number) => {
+    try {
+      const lesson = await apiJson<LessonItemData>(`/lessons/${lessonId}`);
+      let quiz: Quiz | null = null;
+
+      if (lesson?.quizId) {
+        quiz = await apiJson<Quiz>(`/quizzes/${lesson.quizId}`);
+      }
+
+      if (!quiz) {
+        quiz = await apiJson<Quiz>('/quizzes', { method: 'POST' }, { title: 'Quiz', lessonId });
+        await apiJson(`/lessons/${lessonId}`, { method: 'PATCH' }, { quizId: quiz.id });
+      }
+
+      if (quiz && navigation) {
+        navigation.navigate('EditQuiz', { quizId: quiz.id });
+      }
+    } catch (error) {
       alert('Error: ' + (error instanceof Error ? error.message : String(error)));
     }
   };
@@ -223,7 +247,7 @@ const TeacherAdminScreen: React.FC<any> = (props) => {
     setQuizModalVisible(true);
   };
 
-  const handleEditQuiz = (quiz: Quiz, lesson: LessonItemData) => {
+  const handleEditQuiz = (quiz: Quiz) => {
     // Navigate to the quiz editing screen
     if (navigation) {
       navigation.navigate('EditQuiz', { quizId: quiz.id });

@@ -1,4 +1,5 @@
 import { Course } from 'src/types/Course';
+import { logFail, logSuccess } from 'src/utils/actionLogger';
 
 export type Role = 'student' | 'teacher';
 
@@ -11,27 +12,76 @@ export const setRole = (r: Role) => (role = r);
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:4000';
 
 export const listCourses = async () => {
-  const res = await fetch(`${API_URL}/courses`);
-  return res.json();
+  try {
+    const res = await fetch(`${API_URL}/courses`);
+    if (!res.ok) {
+      logFail('LIST_COURSES');
+      throw new Error(`HTTP ${res.status}`);
+    }
+    logSuccess('LIST_COURSES');
+    return res.json();
+  } catch (error) {
+    logFail('LIST_COURSES');
+    throw error;
+  }
 };
 export const getCourse = async (id: string) => {
-  const res = await fetch(`${API_URL}/courses/${id}`);
-  if (!res.ok) return null;
-  return res.json();
+  try {
+    const res = await fetch(`${API_URL}/courses/${id}`);
+    if (!res.ok) {
+      logFail('GET_COURSE');
+      return null;
+    }
+    logSuccess('GET_COURSE');
+    return res.json();
+  } catch (error) {
+    logFail('GET_COURSE');
+    throw error;
+  }
 };
 
 export const addCourse = async (course: Omit<Course, 'id'>) => {
-  const res = await fetch(`${API_URL}/courses`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(course) });
-  return res.json();
+  try {
+    const res = await fetch(`${API_URL}/courses`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(course) });
+    if (!res.ok) {
+      logFail('ADD_COURSE');
+      throw new Error(`HTTP ${res.status}`);
+    }
+    logSuccess('ADD_COURSE');
+    return res.json();
+  } catch (error) {
+    logFail('ADD_COURSE');
+    throw error;
+  }
 };
 
 export const updateCourse = async (id: string, patch: Partial<Omit<Course, 'id'>>) => {
-  const res = await fetch(`${API_URL}/courses/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) });
-  return res.json();
+  try {
+    const res = await fetch(`${API_URL}/courses/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) });
+    if (!res.ok) {
+      logFail('UPDATE_COURSE');
+      throw new Error(`HTTP ${res.status}`);
+    }
+    logSuccess('UPDATE_COURSE');
+    return res.json();
+  } catch (error) {
+    logFail('UPDATE_COURSE');
+    throw error;
+  }
 };
 
 export const removeCourse = async (id: string) => {
-  await fetch(`${API_URL}/courses/${id}`, { method: 'DELETE' });
+  try {
+    const res = await fetch(`${API_URL}/courses/${id}`, { method: 'DELETE' });
+    if (!res.ok) {
+      logFail('REMOVE_COURSE');
+      throw new Error(`HTTP ${res.status}`);
+    }
+    logSuccess('REMOVE_COURSE');
+  } catch (error) {
+    logFail('REMOVE_COURSE');
+    throw error;
+  }
 };
 
 // Lessons
@@ -44,14 +94,14 @@ export const addLesson = async (courseId: string | number, lesson: { title: stri
     });
     if (!res.ok) {
       const error = await res.text();
-      console.error('❌ Error adding lesson:', res.status, error);
+      logFail('ADD_LESSON');
       throw new Error(`HTTP ${res.status}: ${error}`);
     }
     const data = await res.json();
-    console.log('✅ Lesson added:', data);
+    logSuccess('ADD_LESSON');
     return data;
   } catch (err) {
-    console.error('❌ addLesson error:', err);
+    logFail('ADD_LESSON');
     throw err;
   }
 };
@@ -63,28 +113,45 @@ export const updateLesson = async (id: string | number, patch: any) => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(patch)
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) {
+      logFail('UPDATE_LESSON');
+      throw new Error(`HTTP ${res.status}`);
+    }
+    logSuccess('UPDATE_LESSON');
     return res.json();
   } catch (err) {
-    console.error('❌ updateLesson error:', err);
+    logFail('UPDATE_LESSON');
     throw err;
   }
 };
 
 export const deleteLesson = async (id: string | number) => {
   try {
-    await fetch(`${API_URL}/lessons/${id}`, { method: 'DELETE' });
-    console.log('✅ Lesson deleted');
+    const res = await fetch(`${API_URL}/lessons/${id}`, { method: 'DELETE' });
+    if (!res.ok) {
+      logFail('DELETE_LESSON');
+      throw new Error(`HTTP ${res.status}`);
+    }
+    logSuccess('DELETE_LESSON');
   } catch (err) {
-    console.error('❌ deleteLesson error:', err);
+    logFail('DELETE_LESSON');
     throw err;
   }
 };
 
-export const login = async (username: string, password: string) => {
-  const res = await fetch(`${API_URL}/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) });
-  if (!res.ok) throw new Error('Invalid credentials');
-  const data = await res.json();
-  setRole(data.role);
-  return data;
+export const login = async (email: string, password: string) => {
+  try {
+    const res = await fetch(`${API_URL}/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) });
+    if (!res.ok) {
+      logFail('LOGIN');
+      throw new Error('Invalid credentials');
+    }
+    const data = await res.json();
+    setRole(data.role);
+    logSuccess('LOGIN');
+    return data;
+  } catch (error) {
+    logFail('LOGIN');
+    throw error;
+  }
 };

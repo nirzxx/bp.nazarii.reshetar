@@ -1,34 +1,35 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   FlatList,
-  SafeAreaView,
-  ScrollView,
   Dimensions,
-  TouchableOpacity,
   ActivityIndicator,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
-import { Ionicons } from '@expo/vector-icons';
 import { theme } from 'src/styles/theme';
 import { ScreenContainer } from 'src/components/ScreenContainer';
 import { SearchInput } from 'src/components/SearchInput';
 import { CourseColumn, CourseColumnItem } from 'src/components/CourseColumn';
-
-const API_URL = 'http://localhost:4000';
+import { listCourses } from 'src/services/api';
+import { useLanguage } from 'src/store/LanguageContext';
+import { ROUTES } from 'src/types/navigation';
+import { logFail, logSuccess } from 'src/utils/actionLogger';
 
 type Course = {
   id: string;
   title: string;
   description?: string;
   teacher: string;
+  lessonsCount: number;
 };
 
 const { width } = Dimensions.get('window');
 
 export default function SearchScreen({ navigation }: any) {
+  const { t } = useLanguage();
   const [allCourses, setAllCourses] = useState<Course[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(false);
@@ -43,17 +44,20 @@ export default function SearchScreen({ navigation }: any) {
     try {
       setLoading(true);
       // Load ALL available courses for browsing and searching
-      const res = await fetch(`${API_URL}/courses`);
-      const data = await res.json();
-      const formatted: Course[] = data.map((c: any) => ({
-        id: String(c.id),
-        title: c.title,
-        description: c.description || '',
-        teacher: c.teacher || 'Teacher',
-      }));
+      const data = await listCourses();
+      const formatted: Course[] = data
+        .map((c: any) => ({
+          id: String(c.id),
+          title: c.title,
+          description: c.description || '',
+          teacher: c.teacher || t('teacherDefault'),
+          lessonsCount: Number(c.lessons_count ?? c.lessons?.length ?? 0),
+        }))
+        .filter((c: Course) => c.lessonsCount > 0);
       setAllCourses(formatted);
+      logSuccess('LOAD_ALL_COURSES');
     } catch (error) {
-      console.error('Error loading courses:', error);
+      logFail('LOAD_ALL_COURSES');
     } finally {
       setLoading(false);
     }
@@ -71,7 +75,7 @@ export default function SearchScreen({ navigation }: any) {
   const buildTeacherColumns = useCallback((courseList: Course[]) => {
     const groups = new Map<string, Course[]>();
     courseList.forEach(course => {
-      const key = course.teacher || 'Teacher';
+      const key = course.teacher || t('teacherDefault');
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key)!.push(course);
     });
@@ -104,60 +108,66 @@ export default function SearchScreen({ navigation }: any) {
   );
 
   const handleCoursePress = (courseId: string) => {
-    navigation.navigate('CourseDetail', { id: courseId });
+    navigation.navigate(ROUTES.COURSE_DETAILS, { courseId });
   };
 
   return (
-    <ScreenContainer style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Пошук</Text>
-        <Text style={styles.subtitle}>Знайти та приєднатися до курсів</Text>
-      </View>
-
-      <SearchInput
-        placeholder="Пошук курсів..."
-        value={searchQuery}
-        onChangeText={setSearchQuery}
-        style={styles.searchInput}
-      />
-
-      {loading && !allCourses.length ? (
-        <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={theme.colors.primary} />
+    <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
+      <ScreenContainer style={styles.container}>
+        <View style={styles.header}>
+          <Text style={styles.title}>{t('searchTitle')}</Text>
+          <Text style={styles.subtitle}>{t('searchSubtitle')}</Text>
         </View>
-      ) : filteredCourses.length === 0 ? (
-        <View style={styles.centerContainer}>
-          <Text style={styles.emptyText}>📚</Text>
-          <Text style={styles.emptyTitle}>Курсів не знайдено</Text>
-          {searchQuery && (
-            <Text style={styles.emptySubtitle}>Спробуйте інший пошуковий запит</Text>
-          )}
-        </View>
-      ) : (
-        <FlatList
-          data={teacherColumns}
-          keyExtractor={(item) => item.id}
-          renderItem={({ item }) => (
-            <CourseColumn
-              teacherName={item.teacherName}
-              courses={item.courses}
-              onCoursePress={handleCoursePress}
-            />
-          )}
-          horizontal={true}
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.listContent}
-          snapToInterval={width * 0.85 + theme.spacing.lg}
-          decelerationRate="fast"
-          nestedScrollEnabled={true}
-          scrollEnabled={true}
+
+        <SearchInput
+          placeholder={t('searchPlaceholder')}
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          style={styles.searchInput}
         />
-      )}
-    </ScreenContainer>
+
+        {loading && !allCourses.length ? (
+          <View style={styles.centerContainer}>
+            <ActivityIndicator size="large" color={theme.colors.primary} />
+          </View>
+        ) : filteredCourses.length === 0 ? (
+          <View style={styles.centerContainer}>
+            <Text style={styles.emptyText}>📚</Text>
+            <Text style={styles.emptyTitle}>{t('searchEmptyTitle')}</Text>
+            {searchQuery && (
+              <Text style={styles.emptySubtitle}>{t('searchEmptySubtitle')}</Text>
+            )}
+          </View>
+        ) : (
+          <FlatList
+            data={teacherColumns}
+            keyExtractor={(item) => item.id}
+            renderItem={({ item }) => (
+              <CourseColumn
+                teacherName={item.teacherName}
+                courses={item.courses}
+                onCoursePress={handleCoursePress}
+              />
+            )}
+            horizontal={true}
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.listContent}
+            snapToInterval={width * 0.85 + theme.spacing.lg}
+            decelerationRate="fast"
+            nestedScrollEnabled={true}
+            scrollEnabled={true}
+          />
+        )}
+      </ScreenContainer>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: theme.colors.background,
+  },
   container: {
     flex: 1,
     backgroundColor: theme.colors.background,

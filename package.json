@@ -10,13 +10,14 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@mui/icons-material": "^6.1.2",
+    "@mui/material": "^6.1.2",
     "@react-navigation/bottom-tabs": "^6.6.1",
     "@react-navigation/native": "^6.1.17",
     "@react-navigation/native-stack": "^6.9.26",
-    "@mui/material": "^6.1.2",
-    "@mui/icons-material": "^6.1.2",
     "expo": "~54.0.32",
     "expo-document-picker": "^14.0.8",
+    "express": "^5.2.1",
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "react-native": "0.81.5",
@@ -27,6 +28,7 @@
   "devDependencies": {
     "@types/react": "~19.1.10",
     "@types/react-native": "^0.73.0",
+    "babel-plugin-module-resolver": "^5.0.3",
     "typescript": "^5.6.3"
   }
 }

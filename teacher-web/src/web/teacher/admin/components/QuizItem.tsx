@@ -1,6 +1,5 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { StyleSheet, Text, View } from 'react-native';
 import { Quiz } from 'src/types/Quiz';
 import { theme } from 'src/styles/theme';
 
@@ -11,17 +10,11 @@ type Props = {
 };
 
 const QuizItem: React.FC<Props> = ({ quiz, onEdit, onDelete }) => {
+  const displayTitle = String(quiz.title || '').trim() || 'Untitled assessment';
+
   return (
     <View style={styles.row}>
-      <Text style={styles.title} numberOfLines={1}>{quiz.title || 'Quiz'}</Text>
-      <View style={styles.actions}>
-        <Pressable style={styles.iconAction} onPress={() => onEdit(quiz)}>
-          <Ionicons name="construct-outline" size={16} color={theme.colors.textSecondary} />
-        </Pressable>
-        <Pressable style={[styles.action, styles.delete]} onPress={() => onDelete(quiz)}>
-          <Ionicons name="trash-outline" size={16} color={theme.colors.error} />
-        </Pressable>
-      </View>
+      <Text style={styles.title} numberOfLines={1}>{displayTitle}</Text>
     </View>
   );
 };

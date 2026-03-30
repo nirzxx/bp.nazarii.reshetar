@@ -1,136 +1,74 @@
 import { Quiz, Question, Answer, QuizTile, AttemptResult, AttemptAnswer } from 'src/types/Quiz';
-
-// Read API base URL from Expo public env for mobile access.
-const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:4000';
+import { apiJson } from 'src/services/api';
 
 export const listQuizzes = async (courseId: string | number): Promise<Quiz[]> => {
-  const res = await fetch(`${API_URL}/courses/${courseId}/quizzes`);
-  return res.json();
+  return apiJson<Quiz[]>(`/courses/${courseId}/quizzes`);
 };
 
 export const getQuiz = async (id: string | number): Promise<Quiz> => {
-  const res = await fetch(`${API_URL}/quizzes/${id}`);
-  return res.json();
+  return apiJson<Quiz>(`/quizzes/${id}`);
 };
 
 export const createQuiz = async (courseId: string | number, title: string): Promise<Quiz> => {
-  try {
-    const res = await fetch(`${API_URL}/courses/${courseId}/quizzes`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title })
-    });
-    if (!res.ok) {
-      const error = await res.text();
-      console.error('❌ Error creating quiz:', res.status, error);
-      throw new Error(`HTTP ${res.status}: ${error}`);
-    }
-    const data = await res.json();
-    console.log('✅ Quiz created:', data);
-    return data;
-  } catch (err) {
-    console.error('❌ createQuiz error:', err);
-    throw err;
-  }
+  return apiJson<Quiz>(`/courses/${courseId}/quizzes`, { method: 'POST' }, { title });
 };
 
 export const updateQuiz = async (id: string | number, title: string): Promise<Quiz> => {
-  const res = await fetch(`${API_URL}/quizzes/${id}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ title })
-  });
-  return res.json();
+  return apiJson<Quiz>(`/quizzes/${id}`, { method: 'PATCH' }, { title });
 };
 
 export const deleteQuiz = async (id: string | number): Promise<void> => {
-  await fetch(`${API_URL}/quizzes/${id}`, { method: 'DELETE' });
+  await apiJson<void>(`/quizzes/${id}`, { method: 'DELETE' });
 };
 
 // Questions
 export const addQuestion = async (quizId: string | number, text: string): Promise<Question> => {
-  const res = await fetch(`${API_URL}/quizzes/${quizId}/questions`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text })
-  });
-  return res.json();
+  return apiJson<Question>(`/quizzes/${quizId}/questions`, { method: 'POST' }, { text });
 };
 
 export const patchQuestion = async (id: number, text: string): Promise<Question> => {
-  const res = await fetch(`${API_URL}/questions/${id}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text })
-  });
-  return res.json();
+  return apiJson<Question>(`/questions/${id}`, { method: 'PATCH' }, { text });
 };
 
 export const removeQuestion = async (id: number): Promise<void> => {
-  await fetch(`${API_URL}/questions/${id}`, { method: 'DELETE' });
+  await apiJson<void>(`/questions/${id}`, { method: 'DELETE' });
 };
 
 // Answers
 export const addAnswer = async (questionId: number, text: string, is_correct = false): Promise<Answer> => {
-  const res = await fetch(`${API_URL}/questions/${questionId}/answers`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text, is_correct })
-  });
-  return res.json();
+  return apiJson<Answer>(`/questions/${questionId}/answers`, { method: 'POST' }, { text, is_correct });
 };
 
 export const patchAnswer = async (id: number, patch: Partial<Answer>): Promise<Answer> => {
-  const res = await fetch(`${API_URL}/answers/${id}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(patch)
-  });
-  return res.json();
+  return apiJson<Answer>(`/answers/${id}`, { method: 'PATCH' }, patch as Record<string, any>);
 };
 
 export const removeAnswer = async (id: number): Promise<void> => {
-  await fetch(`${API_URL}/answers/${id}`, { method: 'DELETE' });
+  await apiJson<void>(`/answers/${id}`, { method: 'DELETE' });
 };
 
 // Tiles
 export const listTiles = async (quizId: number): Promise<QuizTile[]> => {
-  const res = await fetch(`${API_URL}/quizzes/${quizId}/tiles`);
-  return res.json();
+  return apiJson<QuizTile[]>(`/quizzes/${quizId}/tiles`);
 };
 
 export const addTile = async (quizId: number, payload: Partial<QuizTile>): Promise<QuizTile> => {
-  const res = await fetch(`${API_URL}/quizzes/${quizId}/tiles`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload)
-  });
-  return res.json();
+  return apiJson<QuizTile>(`/quizzes/${quizId}/tiles`, { method: 'POST' }, payload as Record<string, any>);
 };
 
 export const patchTile = async (tileId: number, patch: Partial<QuizTile>): Promise<QuizTile> => {
-  const res = await fetch(`${API_URL}/tiles/${tileId}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(patch)
-  });
-  return res.json();
+  return apiJson<QuizTile>(`/tiles/${tileId}`, { method: 'PATCH' }, patch as Record<string, any>);
 };
 
 export const removeTile = async (tileId: number): Promise<void> => {
-  await fetch(`${API_URL}/tiles/${tileId}`, { method: 'DELETE' });
+  await apiJson<void>(`/tiles/${tileId}`, { method: 'DELETE' });
 };
 
 // Attempts
 export const submitAttempt = async (
   quizId: number,
-  username: string,
+  userId: number,
   answers: AttemptAnswer[]
 ): Promise<AttemptResult> => {
-  const res = await fetch(`${API_URL}/quizzes/${quizId}/attempts`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username, answers })
-  });
-  return res.json();
+  return apiJson<AttemptResult>(`/quizzes/${quizId}/attempts`, { method: 'POST' }, { userId, answers });
 };

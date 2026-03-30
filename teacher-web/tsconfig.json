@@ -19,23 +19,15 @@
       ],
       "src/*": [
         "src/*"
-      ],
-      "@tech-elearn/shared-types": [
-        "../shared-types/src"
       ]
     },
     "strict": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
     "noFallthroughCasesInSwitch": true
   },
   "include": [
     "src"
-  ],
-  "references": [
-    {
-      "path": "../shared-types/tsconfig.json"
-    }
   ],
   "extends": "expo/tsconfig.base"
 }

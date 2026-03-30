@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Alert, Platform, Animated, ActivityIndicator } from 'react-native';
-import { getQuiz, updateQuiz, deleteQuiz, addQuestion, patchQuestion, removeQuestion, addAnswer, patchAnswer, removeAnswer } from 'src/store/quizzes';
+import { getQuiz, updateQuiz, deleteQuiz, addQuestion, patchQuestion, removeQuestion, addAnswer, patchAnswer } from 'src/store/quizzes';
 import { Quiz, Question, Answer } from 'src/types/Quiz';
 import { theme } from 'src/styles/theme';
 import { useResponsive, getResponsiveContainerStyle } from 'src/styles/responsive';
@@ -20,7 +20,6 @@ const useDebounce = (value: any, delay: number) => {
 export default function QuizEditScreen({ route, navigation }: any) {
   const { quizId } = route.params;
   const [quiz, setQuiz] = React.useState<Quiz | null>(null);
-  const [title, setTitle] = React.useState('');
   const [isSaving, setIsSaving] = React.useState(false);
   const [saveStatus, setSaveStatus] = React.useState<'idle' | 'saved' | 'error'>('idle');
   const scaleAnim = React.useRef(new Animated.Value(1)).current;
@@ -28,11 +27,17 @@ export default function QuizEditScreen({ route, navigation }: any) {
   const debouncedQuiz = useDebounce(quiz, 800); // Auto-save on changes
   const responsive = useResponsive();
 
+  const invalidQuestionNumbers = React.useMemo(() => {
+    if (!quiz) return [] as number[];
+    return quiz.questions
+      .map((question, index) => ({ question, number: index + 1 }))
+      .filter(({ question }) => !(question.answers || []).some((answer) => answer.is_correct))
+      .map(({ number }) => number);
+  }, [quiz]);
+
   const loadQuiz = React.useCallback(async () => {
     const data = await getQuiz(quizId);
     setQuiz(data);
-    // Don't show/edit title — fixed as "Quiz"
-    setTitle('Quiz');
   }, [quizId]);
 
   React.useEffect(() => {
@@ -61,6 +66,14 @@ export default function QuizEditScreen({ route, navigation }: any) {
   }, [debouncedQuiz]);
 
   const handleSaveTitle = async () => {
+    if (invalidQuestionNumbers.length > 0) {
+      Alert.alert(
+        'Validation error',
+        `Each question must have at least one correct answer. Check question(s): ${invalidQuestionNumbers.join(', ')}`
+      );
+      return;
+    }
+
     try {
       setIsSaving(true);
       setSaveStatus('idle');
@@ -127,11 +140,6 @@ export default function QuizEditScreen({ route, navigation }: any) {
     }
   };
 
-  const handleAddAnswer = async (questionId: number) => {
-    await addAnswer(questionId, '', false);
-    await loadQuiz();
-  };
-
   const handleUpdateAnswer = async (answer: Answer, updates: Partial<Answer>) => {
     setQuiz(prev => prev ? {
       ...prev,
@@ -141,19 +149,6 @@ export default function QuizEditScreen({ route, navigation }: any) {
       }))
     } : null);
     await patchAnswer(answer.id, updates);
-  };
-
-  const handleDeleteAnswer = async (answerId: number) => {
-    // Prevent deletion if fewer than 4 answers would remain
-    const currentQuestion = quiz?.questions.find(q => 
-      q.answers.some(a => a.id === answerId)
-    );
-    if (currentQuestion && currentQuestion.answers.length <= 4) {
-      Alert.alert('Error', 'At least 4 answers per question');
-      return;
-    }
-    await removeAnswer(answerId);
-    await loadQuiz();
   };
 
   const handleDeleteQuiz = async () => {
@@ -222,7 +217,7 @@ export default function QuizEditScreen({ route, navigation }: any) {
           <View style={styles.pageHeaderActions}>
             <TouchableOpacity 
               onPress={handleSaveTitle}
-              disabled={isSaving}
+              disabled={isSaving || invalidQuestionNumbers.length > 0}
               activeOpacity={0.8}
               style={[styles.saveBtnPrimary, { backgroundColor: getSaveBgColor(), opacity: opacityAnim }]}
             >
@@ -264,7 +259,13 @@ export default function QuizEditScreen({ route, navigation }: any) {
 
         <View style={styles.questionsGrid}>
           {quiz.questions.map((question, qIdx) => (
-            <View key={question.id} style={styles.questionCard}>
+            <View
+              key={question.id}
+              style={[
+                styles.questionCard,
+                invalidQuestionNumbers.includes(qIdx + 1) && styles.questionCardInvalid,
+              ]}
+            >
               <View style={styles.questionHeader}>
                 <View style={styles.questionBadge}>
                   <Text style={styles.questionBadgeText}>{qIdx + 1}</Text>
@@ -320,6 +321,10 @@ export default function QuizEditScreen({ route, navigation }: any) {
 
                 {/* Adding answers is hidden - always 4 */}
               </View>
+
+              {invalidQuestionNumbers.includes(qIdx + 1) && (
+                <Text style={styles.validationHint}>Select at least one correct answer.</Text>
+              )}
             </View>
           ))}
 
@@ -501,6 +506,17 @@ const styles = StyleSheet.create<any>({
     borderRadius: theme.borderRadius.lg,
     padding: theme.spacing.xl,
     ...theme.shadows.md,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  questionCardInvalid: {
+    borderColor: theme.colors.error,
+  },
+  validationHint: {
+    ...theme.typography.caption,
+    color: theme.colors.error,
+    marginTop: theme.spacing.sm,
+    fontWeight: '600',
   },
   questionHeader: {
     flexDirection: 'row',

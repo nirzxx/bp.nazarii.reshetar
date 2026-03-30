@@ -5,9 +5,11 @@ import { theme } from 'src/styles/theme';
 
 type Block = {
   id: string;
-  type: 'text' | 'image';
+  type: 'text' | 'image' | 'code';
   content?: string;
   url?: string;
+  code?: string;
+  language?: string;
 };
 
 type Props = {
@@ -15,15 +17,93 @@ type Props = {
   route: any;
 };
 
+const LANGUAGE_OPTIONS = [
+  { value: 'js', label: 'JavaScript' },
+  { value: 'ts', label: 'TypeScript' },
+  { value: 'python', label: 'Python' },
+  { value: 'java', label: 'Java' },
+  { value: 'html', label: 'HTML' },
+  { value: 'css', label: 'CSS' },
+  { value: 'json', label: 'JSON' },
+  { value: 'bash', label: 'Bash' },
+  { value: 'sql', label: 'SQL' },
+  { value: 'cpp', label: 'C++' },
+  { value: 'csharp', label: 'C#' },
+];
+
 export default function LessonEditScreen({ navigation, route }: Props) {
-  const { lesson, courseId, onSave } = route.params;
+  const { lesson, courseId, onSave, onOpenQuiz } = route.params;
   const [title, setTitle] = React.useState(lesson?.title || '');
   const [blocks, setBlocks] = React.useState<Block[]>([]);
+  const [attachmentUrl, setAttachmentUrl] = React.useState(lesson?.attachment_url || '');
   const [submitting, setSubmitting] = React.useState(false);
+
+  const normalizeImageUrl = (rawUrl?: string) => {
+    const input = (rawUrl || '').trim();
+    if (!input) return '';
+
+    try {
+      const parsed = new URL(input);
+      if (parsed.hostname.includes('google.') && parsed.pathname.includes('/imgres')) {
+        const imgUrl = parsed.searchParams.get('imgurl');
+        if (imgUrl) return decodeURIComponent(imgUrl);
+      }
+    } catch {
+      return input;
+    }
+
+    return input;
+  };
+
+  const getGoogleDriveFileId = (rawUrl?: string) => {
+    const input = (rawUrl || '').trim();
+    if (!input) return null;
+
+    try {
+      const parsed = new URL(input);
+      const host = parsed.hostname.toLowerCase();
+      if (!host.includes('drive.google.com')) return null;
+
+      const filePathMatch = parsed.pathname.match(/\/file\/d\/([^/]+)/);
+      if (filePathMatch?.[1]) return filePathMatch[1];
+
+      const openId = parsed.searchParams.get('id');
+      if (openId) return openId;
+
+      return null;
+    } catch {
+      return null;
+    }
+  };
+
+  const normalizeGoogleDrivePdfUrl = (rawUrl?: string) => {
+    const fileId = getGoogleDriveFileId(rawUrl);
+    if (!fileId) return (rawUrl || '').trim();
+    return `https://drive.google.com/file/d/${fileId}/preview`;
+  };
+
+  const isDirectPdfUrl = (rawUrl?: string) => {
+    const input = (rawUrl || '').trim();
+    if (!input) return false;
+
+    try {
+      const parsed = new URL(input);
+      if (!['http:', 'https:'].includes(parsed.protocol)) return false;
+
+      const path = parsed.pathname.toLowerCase();
+      if (path.endsWith('.pdf')) return true;
+
+      const full = `${parsed.pathname}${parsed.search}`.toLowerCase();
+      return full.includes('.pdf');
+    } catch {
+      return false;
+    }
+  };
 
   React.useEffect(() => {
     if (lesson) {
       setTitle(lesson.title || '');
+      setAttachmentUrl(lesson.attachment_url || '');
       try {
         const parsed = JSON.parse(lesson.content || '[]');
         setBlocks(Array.isArray(parsed) ? parsed : []);
@@ -57,6 +137,16 @@ export default function LessonEditScreen({ navigation, route }: Props) {
     setBlocks([...blocks, newBlock]);
   };
 
+  const addCodeBlock = () => {
+    const newBlock: Block = {
+      id: Date.now().toString(),
+      type: 'code',
+      code: '',
+      language: 'js',
+    };
+    setBlocks([...blocks, newBlock]);
+  };
+
   const updateBlock = (id: string, updates: Partial<Block>) => {
     setBlocks(blocks.map(b => (b.id === id ? { ...b, ...updates } : b)));
   };
@@ -86,10 +176,30 @@ export default function LessonEditScreen({ navigation, route }: Props) {
       Alert.alert('Error', 'Please enter the lesson title');
       return;
     }
+
+    const trimmedAttachmentUrl = attachmentUrl.trim();
+    if (trimmedAttachmentUrl) {
+      const fileId = getGoogleDriveFileId(trimmedAttachmentUrl);
+      const directPdf = isDirectPdfUrl(trimmedAttachmentUrl);
+      if (!fileId && !directPdf) {
+        Alert.alert('Invalid PDF link', 'Please provide a Google Drive file link or a direct .pdf URL.');
+        return;
+      }
+    }
+
     console.log('[LessonEdit] Save started', { lessonId: lesson?.id, title });
     setSubmitting(true);
     try {
-      await onSave({ title, content: JSON.stringify(blocks) });
+      const normalizedBlocks = blocks.map((block) =>
+        block.type === 'image'
+          ? { ...block, url: normalizeImageUrl(block.url) }
+          : block
+      );
+      await onSave({
+        title,
+        content: JSON.stringify(normalizedBlocks),
+        attachment_url: trimmedAttachmentUrl ? normalizeGoogleDrivePdfUrl(trimmedAttachmentUrl) : null,
+      });
       console.log('[LessonEdit] Save success', { lessonId: lesson?.id });
       navigation.goBack();
     } catch (err) {
@@ -101,24 +211,36 @@ export default function LessonEditScreen({ navigation, route }: Props) {
     }
   };
 
+  const handleOpenQuiz = async () => {
+    if (!lesson?.id) {
+      Alert.alert('Info', 'Save the lesson first, then open quiz editor.');
+      return;
+    }
+
+    if (typeof onOpenQuiz === 'function') {
+      await onOpenQuiz(lesson.id);
+      return;
+    }
+
+    Alert.alert('Info', 'Quiz action is not available.');
+  };
+
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.topBar}>
-        <Pressable onPress={() => navigation.goBack()} style={styles.topBarBtn}>
-          <Ionicons name="close" size={25} color={theme.colors.primary} />
+        <Pressable onPress={() => navigation.goBack()} style={styles.backBtn}>
+          <Ionicons name="arrow-back" size={18} color={theme.colors.primary} />
+          <Text style={styles.backText}>Back</Text>
         </Pressable>
-        <Pressable 
-          onPress={handleSave} 
+        <Pressable
+          onPress={handleSave}
           disabled={submitting}
-          style={styles.topBarBtn}
+          style={[styles.saveBtn, submitting && styles.saveBtnDisabled]}
         >
-          {submitting ? (
-            <ActivityIndicator size="small" color={theme.colors.primary} />
-          ) : (
-            <Ionicons name="checkmark" size={25} color={theme.colors.primary} />
-          )}
+          {submitting ? <ActivityIndicator color={theme.colors.background} size="small" /> : <Text style={styles.saveBtnText}>Save</Text>}
         </Pressable>
       </View>
+
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
         <Text style={styles.label}>Lesson Title</Text>
         <TextInput
@@ -129,14 +251,32 @@ export default function LessonEditScreen({ navigation, route }: Props) {
           style={styles.titleInput}
         />
 
+        <Text style={styles.label}>PDF Link (optional)</Text>
+        <TextInput
+          value={attachmentUrl}
+          onChangeText={setAttachmentUrl}
+          placeholder="Google Drive link or https://example.com/file.pdf"
+          placeholderTextColor={theme.colors.textTertiary}
+          style={styles.urlInput}
+          autoCapitalize="none"
+          autoCorrect={false}
+        />
+        <Text style={styles.helperText}>Students will open this file in read-only mode from the lesson screen.</Text>
+
         <View style={styles.blocksHeader}>
           <Text style={styles.sectionTitle}>Lesson Content</Text>
           <View style={styles.addButtons}>
             <Pressable style={[styles.addBtn, { marginRight: theme.spacing.md }]} onPress={addTextBlock}>
               <Text style={styles.addBtnText}>Text</Text>
             </Pressable>
-            <Pressable style={styles.addBtn} onPress={addImageBlock}>
+            <Pressable style={[styles.addBtn, { marginRight: theme.spacing.md }]} onPress={addImageBlock}>
               <Text style={styles.addBtnText}>Image</Text>
+            </Pressable>
+            <Pressable style={[styles.addBtn, { marginRight: theme.spacing.md }]} onPress={addCodeBlock}>
+              <Text style={styles.addBtnText}>Code</Text>
+            </Pressable>
+            <Pressable style={styles.addBtn} onPress={handleOpenQuiz}>
+              <Text style={styles.addBtnText}>Quiz</Text>
             </Pressable>
           </View>
         </View>
@@ -153,7 +293,7 @@ export default function LessonEditScreen({ navigation, route }: Props) {
           <View key={block.id} style={styles.block}>
             <View style={styles.blockHeader}>
               <Text style={styles.blockType}>
-                {block.type === 'text' ? '📝 Text' : '🖼️ Image'}
+                {block.type === 'text' ? '📝 Text' : block.type === 'image' ? '🖼️ Image' : '💻 Code'}
               </Text>
               <View style={styles.blockActions}>
                 {index > 0 && (
@@ -181,11 +321,11 @@ export default function LessonEditScreen({ navigation, route }: Props) {
                 style={styles.textInput}
                 multiline
               />
-            ) : (
+            ) : block.type === 'image' ? (
               <View>
                 <TextInput
                   value={block.url || ''}
-                  onChangeText={(text) => updateBlock(block.id, { url: text })}
+                  onChangeText={(text) => updateBlock(block.id, { url: normalizeImageUrl(text) })}
                   placeholder="Image URL (http://localhost:4000/uploads/...)"
                   placeholderTextColor={theme.colors.textTertiary}
                   style={styles.urlInput}
@@ -197,6 +337,38 @@ export default function LessonEditScreen({ navigation, route }: Props) {
                     resizeMode="contain"
                   />
                 )}
+              </View>
+            ) : (
+              <View>
+                <Text style={styles.label}>Language</Text>
+                <View style={styles.pickerContainer}>
+                  {LANGUAGE_OPTIONS.map((lang) => (
+                    <Pressable
+                      key={lang.value}
+                      style={[
+                        styles.languageChip,
+                        block.language === lang.value && styles.languageChipSelected
+                      ]}
+                      onPress={() => updateBlock(block.id, { language: lang.value })}
+                    >
+                      <Text style={[
+                        styles.languageChipText,
+                        block.language === lang.value && styles.languageChipTextSelected
+                      ]}>
+                        {lang.label}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <Text style={styles.label}>Code</Text>
+                <TextInput
+                  value={block.code || ''}
+                  onChangeText={(text) => updateBlock(block.id, { code: text })}
+                  placeholder="Paste code here..."
+                  placeholderTextColor={theme.colors.textTertiary}
+                  style={[styles.textInput, { fontFamily: 'monospace' }]}
+                  multiline
+                />
               </View>
             )}
           </View>
@@ -227,6 +399,23 @@ const styles = StyleSheet.create({
   },
   topBarBtn: {
     padding: theme.spacing.sm,
+  },
+  saveBtn: {
+    backgroundColor: theme.colors.primary,
+    borderRadius: theme.borderRadius.sm,
+    paddingVertical: theme.spacing.xs,
+    paddingHorizontal: theme.spacing.md,
+    minWidth: 72,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  saveBtnDisabled: {
+    opacity: 0.7,
+  },
+  saveBtnText: {
+    ...theme.typography.body,
+    color: theme.colors.background,
+    fontWeight: '700',
   },
   headerBtn: {
     padding: theme.spacing.md,
@@ -263,7 +452,6 @@ const styles = StyleSheet.create({
     padding: theme.spacing.md,
     color: theme.colors.textPrimary,
     marginBottom: theme.spacing.lg,
-    outlineStyle: 'none',
   },
   blocksHeader: {
     flexDirection: 'row',
@@ -282,15 +470,6 @@ const styles = StyleSheet.create({
     marginLeft: -theme.spacing.lg,
     marginTop: -theme.spacing.lg,
     paddingLeft: theme.spacing.lg,
-  },
-  backBtn: {
-    paddingVertical: theme.spacing.xs,
-    paddingHorizontal: theme.spacing.xs,
-  },
-  backText: {
-    ...theme.typography.body,
-    color: theme.colors.primary,
-    fontWeight: '600',
   },
   sectionTitle: {
     ...theme.typography.h4,
@@ -367,6 +546,32 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.caption.fontSize,
     color: theme.colors.background,
   },
+  pickerContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: theme.spacing.xs,
+    marginBottom: theme.spacing.md,
+  },
+  languageChip: {
+    paddingVertical: theme.spacing.xs,
+    paddingHorizontal: theme.spacing.md,
+    borderRadius: theme.borderRadius.sm,
+    backgroundColor: theme.colors.backgroundSecondary,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+  },
+  languageChipSelected: {
+    backgroundColor: theme.colors.primary,
+    borderColor: theme.colors.primary,
+  },
+  languageChipText: {
+    fontSize: theme.typography.caption.fontSize,
+    color: theme.colors.textSecondary,
+  },
+  languageChipTextSelected: {
+    color: theme.colors.background,
+    fontWeight: '600',
+  },
   textInput: {
     ...theme.typography.body,
     borderWidth: 1,
@@ -377,7 +582,6 @@ const styles = StyleSheet.create({
     minHeight: 280,
     maxHeight: 400,
     textAlignVertical: 'top',
-    outlineStyle: 'none',
   },
   urlInput: {
     ...theme.typography.body,
@@ -387,13 +591,18 @@ const styles = StyleSheet.create({
     padding: theme.spacing.md,
     color: theme.colors.textPrimary,
     marginBottom: theme.spacing.sm,
-    outlineStyle: 'none',
   },
   imagePreview: {
     width: '100%',
     height: 200,
     borderRadius: 4,
     backgroundColor: theme.colors.backgroundSecondary,
+  },
+  helperText: {
+    ...theme.typography.caption,
+    color: theme.colors.textSecondary,
+    marginTop: -theme.spacing.xs,
+    marginBottom: theme.spacing.sm,
   },
   spacer: {
     height: theme.spacing.xl,
