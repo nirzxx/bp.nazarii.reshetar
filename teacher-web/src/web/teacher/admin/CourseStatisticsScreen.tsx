@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, ScrollView, ActivityIndicator, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { apiJson } from 'src/services/api';
 import { theme } from 'src/styles/theme';
 
 type QuizAttempt = {
@@ -58,9 +59,7 @@ export default function CourseStatisticsScreen({ navigation, route }: Props) {
     try {
       setLoading(true);
       setError(null);
-      const response = await fetch(`http://localhost:4000/courses/${courseId}/statistics`);
-      if (!response.ok) throw new Error('Failed to load statistics');
-      const data = await response.json();
+      const data = await apiJson<StatisticsData>(`/courses/${courseId}/statistics`);
       setStatistics(data);
     } catch (err) {
       console.error('Error loading statistics:', err);

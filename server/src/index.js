@@ -51,11 +51,18 @@ function isNumericId(value) {
   return /^\d+$/.test(String(value || ''));
 }
 
-async function authenticate(email, password) {
+async function authenticate(email, password, roleHint = null) {
   // First check database (same email can exist for multiple roles)
   const users = await db.getUsersByEmail(email);
   if (users.length > 0) {
-    const matched = users.find((u) => u.password === password);
+    const normalizedRoleHint = roleHint === 'student' || roleHint === 'teacher' ? roleHint : null;
+    const passwordMatches = users.filter((u) => u.password === password);
+    if (!passwordMatches.length) return { ok: false, error: 'Invalid password' };
+
+    const matched = normalizedRoleHint
+      ? passwordMatches.find((u) => u.role === normalizedRoleHint)
+      : passwordMatches[0];
+
     if (!matched) return { ok: false, error: 'Invalid password' };
     return {
       ok: true,
@@ -98,9 +105,9 @@ const storage = multer.diskStorage({
 const upload = multer({ storage });
 
 app.post('/auth/login', async (req, res) => {
-  const { email, password } = req.body;
+  const { email, password, role } = req.body;
   console.log('🔐 Login attempt:', email);
-  const result = await authenticate(email, password);
+  const result = await authenticate(email, password, role);
   if (!result.ok) {
     console.log('❌ Login failed:', email, result.error);
     return res.status(401).json({ error: 'Invalid credentials' });
@@ -193,6 +200,37 @@ app.post('/auth/change-password', async (req, res) => {
   res.json({ success: true });
 });
 
+app.patch('/auth/profile', async (req, res) => {
+  const auth = parseAuthHeader(req);
+  if (!auth?.userId) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+
+  const { fullName } = req.body;
+  if (!fullName) {
+    return res.status(400).json({ error: 'Full name is required' });
+  }
+
+  const normalizedFullName = String(fullName || '').trim().replace(/\s+/g, ' ');
+  const nameParts = normalizedFullName.split(' ').filter(Boolean);
+  if (nameParts.length < 2) {
+    return res.status(400).json({ error: 'Full name must include first and last name' });
+  }
+
+  const latinOnlyRegex = /^[a-zA-Z0-9_.\- ]+$/;
+  if (!latinOnlyRegex.test(normalizedFullName)) {
+    return res.status(400).json({ error: 'Full name must contain only Latin characters' });
+  }
+
+  const user = await db.getUserById(auth.userId);
+  if (!user) {
+    return res.status(404).json({ error: 'User not found' });
+  }
+
+  const updatedUser = await db.updateUserFullNameById(auth.userId, normalizedFullName);
+  return res.json({ success: true, fullName: updatedUser.full_name });
+});
+
 app.post('/auth/register', async (req, res) => {
   console.log('REGISTER req.body:', req.body);
   const { password, email, fullName, registrationCode } = req.body;
@@ -207,6 +245,11 @@ app.post('/auth/register', async (req, res) => {
   const latinOnlyRegex = /^[a-zA-Z0-9_.\- ]+$/;
   if (!latinOnlyRegex.test(fullName)) {
     return res.status(400).json({ error: 'Full name must contain only Latin characters' });
+  }
+
+  const nameParts = String(fullName || '').trim().replace(/\s+/g, ' ').split(' ').filter(Boolean);
+  if (nameParts.length < 2) {
+    return res.status(400).json({ error: 'Full name must include first and last name' });
   }
 
   // Validate email format
@@ -303,21 +346,55 @@ app.get('/courses/mine/stats', async (req, res) => {
     });
   }
 
-  const courses = await db.listCoursesByTeacherUserId(Number(auth.userId));
-  res.json({
-    coursesCount: courses.length,
-    studentsCount: 0,
-    enrollmentsCount: 0,
-  });
+  const stats = await db.getTeacherStatsByUserId(Number(auth.userId));
+  res.json(stats);
+});
+
+app.get('/courses/mine/students', async (req, res) => {
+  const auth = parseAuthHeader(req);
+  if (!auth?.userId) {
+    return res.json([]);
+  }
+
+  const students = await db.getTeacherStudentsByUserId(Number(auth.userId));
+  res.json(students);
 });
 
 app.get('/courses/:id', async (req, res) => {
   if (!isNumericId(req.params.id)) {
     return res.status(404).json({ error: 'Not found' });
   }
-  const course = await db.getCourse(req.params.id);
+
+  const auth = parseAuthHeader(req);
+  const queryUserId = Number(req.query?.userId);
+  const effectiveUserId = auth?.userId ? Number(auth.userId) : (queryUserId || null);
+
+  const course = await db.getCourse(req.params.id, effectiveUserId);
   if (!course) return res.status(404).json({ error: 'Not found' });
   res.json(course);
+});
+
+app.get('/courses/:id/statistics', async (req, res) => {
+  if (!isNumericId(req.params.id)) {
+    return res.status(404).json({ error: 'Not found' });
+  }
+
+  const auth = parseAuthHeader(req);
+  if (!auth?.userId) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+
+  const course = await db.getCourse(req.params.id);
+  if (!course) {
+    return res.status(404).json({ error: 'Course not found' });
+  }
+
+  if (course.teacher_user_id && Number(course.teacher_user_id) !== Number(auth.userId)) {
+    return res.status(403).json({ error: 'Forbidden' });
+  }
+
+  const statistics = await db.getCourseStatistics(req.params.id);
+  res.json(statistics);
 });
 
 app.post('/courses', async (req, res) => {
@@ -379,9 +456,28 @@ app.delete('/lessons/:id', async (req, res) => {
   res.status(204).end();
 });
 
+app.post('/lessons/:id/completions', async (req, res) => {
+  const auth = parseAuthHeader(req);
+  const effectiveUserId = auth?.userId ? Number(auth.userId) : Number(req.body?.userId);
+  if (!effectiveUserId) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
+
+  const completion = await db.markLessonCompletedByUserId(effectiveUserId, req.params.id);
+  if (!completion) {
+    return res.status(404).json({ error: 'Lesson not found' });
+  }
+  if (completion.error) {
+    return res.status(403).json({ error: completion.error });
+  }
+
+  return res.status(201).json(completion);
+});
+
 app.post('/enrollments', async (req, res) => {
   const auth = parseAuthHeader(req);
-  if (!auth?.userId) {
+  const effectiveUserId = auth?.userId ? Number(auth.userId) : Number(req.body?.userId);
+  if (!effectiveUserId) {
     return res.status(401).json({ error: 'Unauthorized' });
   }
 
@@ -402,8 +498,28 @@ app.post('/enrollments', async (req, res) => {
   }
 
   // Enroll student
-  const enrollment = await db.enrollStudentByUserId(Number(auth.userId), courseId);
+  const enrollment = await db.enrollStudentByUserId(effectiveUserId, courseId);
   res.status(201).json(enrollment || { message: 'Already enrolled' });
+});
+
+// Backward compatibility for older student clients using userId in path.
+app.get('/enrollments/user/:userId', async (req, res) => {
+  const userId = Number(req.params.userId);
+  if (!userId) {
+    return res.status(400).json({ error: 'Invalid userId' });
+  }
+  const courses = await db.getEnrollmentsByUserId(userId);
+  res.json(courses);
+});
+
+// Backward compatibility for older student clients using userId in path.
+app.get('/enrollments/user/:userId/:courseId', async (req, res) => {
+  const userId = Number(req.params.userId);
+  if (!userId) {
+    return res.status(400).json({ error: 'Invalid userId' });
+  }
+  const enrolled = await db.isEnrolledByUserId(userId, req.params.courseId);
+  res.json({ enrolled });
 });
 
 app.get('/enrollments', async (req, res) => {

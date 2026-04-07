@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Alert, ScrollView, ActivityIndicator, Animated, Modal, TextInput } from 'react-native';
 import { getCourse } from 'src/store/courses';
 import { useAuth } from 'src/store/AuthContext';
+import { useLanguage } from 'src/store/LanguageContext';
 import { theme } from 'src/styles/theme';
 import { useResponsive, getResponsiveContainerStyle, getTwoColumnLayoutStyle } from 'src/styles/responsive';
 
@@ -19,6 +20,7 @@ export default function CourseDetailScreen({ route, navigation }: any) {
   const [isUnlocked, setIsUnlocked] = React.useState(false);
   const fadeAnim = React.useRef(new Animated.Value(0)).current;
   const responsive = useResponsive();
+  const { t } = useLanguage();
 
   React.useEffect(() => {
     (async () => {
@@ -55,7 +57,7 @@ export default function CourseDetailScreen({ route, navigation }: any) {
       // Если курс защищён паролем, сначала проверяем пароль
       if (course?.password) {
         if (!coursePassword) {
-          Alert.alert('Error', 'Please enter the course password');
+          Alert.alert(t('commonOk'), t('courseEnterPasswordRequired'));
           setLoading(false);
           return;
         }
@@ -67,7 +69,7 @@ export default function CourseDetailScreen({ route, navigation }: any) {
         });
 
         if (!passRes.ok) {
-          Alert.alert('Error', 'Invalid course password');
+          Alert.alert(t('commonOk'), t('courseInvalidCoursePassword'));
           setLoading(false);
           return;
         }
@@ -89,14 +91,14 @@ export default function CourseDetailScreen({ route, navigation }: any) {
         setEnrolled(true);
         setShowPasswordModal(false);
         setCoursePassword('');
-        Alert.alert('Success', 'You are now enrolled in this course!');
+        Alert.alert(t('courseEnrollSuccessTitle'), t('courseEnrollSuccessMessage'));
       } else if (res.status === 401) {
-        Alert.alert('Error', 'Invalid course password');
+        Alert.alert(t('commonOk'), t('courseInvalidCoursePassword'));
       } else {
-        Alert.alert('Error', data.error || 'Failed to enroll');
+        Alert.alert(t('courseEnrollFailedTitle'), data.error || t('courseFailedEnrollDefault'));
       }
     } catch (e) {
-      Alert.alert('Error', 'Failed to enroll');
+      Alert.alert(t('courseEnrollFailedTitle'), t('courseFailedEnrollDefault'));
     } finally {
       setLoading(false);
     }
@@ -122,7 +124,7 @@ export default function CourseDetailScreen({ route, navigation }: any) {
     return (
       <View style={styles.centerContainer}>
         <Text style={styles.emptyText}>📚</Text>
-        <Text style={styles.emptyTitle}>Course not found</Text>
+        <Text style={styles.emptyTitle}>{t('courseNotFound')}</Text>
       </View>
     );
   }
@@ -143,7 +145,7 @@ export default function CourseDetailScreen({ route, navigation }: any) {
               {course.password && !enrolled && (
                 <View style={styles.passwordBadge}>
                   <Text style={styles.passwordBadgeIcon}>🔐</Text>
-                  <Text style={styles.passwordBadgeText}>Password Protected</Text>
+                  <Text style={styles.passwordBadgeText}>{t('coursePasswordProtected')}</Text>
                 </View>
               )}
               <Text style={styles.description}>{course.description}</Text>
@@ -160,7 +162,7 @@ export default function CourseDetailScreen({ route, navigation }: any) {
                     <ActivityIndicator size="small" color="#fff" />
                   ) : (
                     <>
-                      <Text style={styles.enrollButtonText}>Enroll in Course</Text>
+                      <Text style={styles.enrollButtonText}>{t('courseEnrollNowButton')}</Text>
                       <Text style={styles.enrollIcon}>✓</Text>
                     </>
                   )}
@@ -170,7 +172,7 @@ export default function CourseDetailScreen({ route, navigation }: any) {
                   <View style={styles.enrolledIcon}>
                     <Text style={styles.enrolledCheckmark}>✓</Text>
                   </View>
-                  <Text style={styles.enrolledText}>Enrolled</Text>
+                  <Text style={styles.enrolledText}>{t('courseEnrolledBadge')}</Text>
                 </View>
               )}
 
@@ -179,7 +181,7 @@ export default function CourseDetailScreen({ route, navigation }: any) {
                 <View style={styles.statsSection}>
                   <View style={styles.statItem}>
                     <Text style={styles.statValue}>{course.lessons.length}</Text>
-                    <Text style={styles.statLabel}>Modules</Text>
+                    <Text style={styles.statLabel}>{t('courseModulesLabel')}</Text>
                   </View>
                 </View>
               )}
@@ -189,7 +191,7 @@ export default function CourseDetailScreen({ route, navigation }: any) {
           {/* Main Content: Modules */}
           <View style={[responsive.isDesktop ? styles.mainContent : styles.fullWidth]}>
             <View style={styles.modulesSection}>
-              <Text style={styles.sectionTitle}>Course Modules</Text>
+              <Text style={styles.sectionTitle}>{t('courseModulesTitleLegacy')}</Text>
               
               {enrolled ? (
                 <>
@@ -199,13 +201,13 @@ export default function CourseDetailScreen({ route, navigation }: any) {
                       {course.password && !isUnlocked && (
                         <View style={styles.blurOverlay}>
                           <Text style={styles.blurIcon}>🔒</Text>
-                          <Text style={styles.blurText}>Content is locked</Text>
-                          <Text style={styles.blurSubtext}>Enter password to unlock</Text>
+                          <Text style={styles.blurText}>{t('coursePasswordLockedContent')}</Text>
+                          <Text style={styles.blurSubtext}>{t('coursePasswordEnterToUnlock')}</Text>
                           <TouchableOpacity
                             style={styles.unlockButton}
                             onPress={() => setShowPasswordModal(true)}
                           >
-                            <Text style={styles.unlockButtonText}>Unlock</Text>
+                            <Text style={styles.unlockButtonText}>{t('courseUnlock')}</Text>
                           </TouchableOpacity>
                         </View>
                       )}
@@ -229,7 +231,7 @@ export default function CourseDetailScreen({ route, navigation }: any) {
                           </View>
                           <View style={styles.moduleContent}>
                             <Text style={styles.moduleTitle} numberOfLines={2}>{ls.title}</Text>
-                            <Text style={styles.moduleAction}>Start →</Text>
+                            <Text style={styles.moduleAction}>{t('courseModuleStart')}</Text>
                           </View>
                         </TouchableOpacity>
                       ))}
@@ -237,15 +239,15 @@ export default function CourseDetailScreen({ route, navigation }: any) {
                   ) : (
                     <View style={styles.emptyModules}>
                       <Text style={styles.emptyModulesIcon}>📝</Text>
-                      <Text style={styles.emptyModulesText}>No modules available yet</Text>
+                      <Text style={styles.emptyModulesText}>{t('courseNoModulesYet')}</Text>
                     </View>
                   )}
                 </>
               ) : (
                 <View style={styles.lockedContainer}>
                   <Text style={styles.lockedIcon}>🔐</Text>
-                  <Text style={styles.lockedText}>Content Locked</Text>
-                  <Text style={styles.lockedSubtext}>Enroll in this course to unlock all modules</Text>
+                  <Text style={styles.lockedText}>{t('courseContentLocked')}</Text>
+                  <Text style={styles.lockedSubtext}>{t('courseEnrollToUnlock')}</Text>
                 </View>
               )}
             </View>
@@ -266,11 +268,13 @@ export default function CourseDetailScreen({ route, navigation }: any) {
     >
       <View style={styles.modalOverlay}>
         <View style={styles.modalContent}>
-          <Text style={styles.modalTitle}>🔐 Course Password</Text>
-          <Text style={styles.modalSubtitle}>Enter the password to {enrolled ? 'unlock' : 'enroll in'} this course</Text>
+          <Text style={styles.modalTitle}>{t('coursePasswordTitle')}</Text>
+          <Text style={styles.modalSubtitle}>
+            {enrolled ? t('coursePasswordUnlockPromptLegacy') : t('coursePasswordEnrollPromptLegacy')}
+          </Text>
 
           <TextInput
-            placeholder="Course password"
+            placeholder={t('coursePasswordPlaceholder')}
             value={coursePassword}
             onChangeText={setCoursePassword}
             secureTextEntry
@@ -284,7 +288,7 @@ export default function CourseDetailScreen({ route, navigation }: any) {
             disabled={loading}
           >
             <Text style={styles.confirmButtonText}>
-              {loading ? 'Processing...' : (enrolled ? 'Unlock' : 'Enroll')}
+              {loading ? t('courseProcessing') : (enrolled ? t('courseUnlock') : t('courseEnrollButton'))}
             </Text>
           </TouchableOpacity>
 
@@ -296,7 +300,7 @@ export default function CourseDetailScreen({ route, navigation }: any) {
             }}
             disabled={loading}
           >
-            <Text style={styles.cancelButtonText}>Cancel</Text>
+            <Text style={styles.cancelButtonText}>{t('commonCancel')}</Text>
           </TouchableOpacity>
         </View>
       </View>

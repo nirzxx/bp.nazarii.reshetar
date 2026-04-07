@@ -172,6 +172,9 @@ const TeacherAdminScreen: React.FC<any> = (props) => {
         enrollmentsCount: Number(data?.enrollmentsCount ?? 0),
       });
       setStatsUpdatedAt(new Date());
+    } catch (error) {
+      console.error('Failed to load teacher stats:', error);
+      setStats({ coursesCount: 0, studentsCount: 0, enrollmentsCount: 0 });
     } finally {
       setLoadingStats(false);
     }
@@ -187,6 +190,9 @@ const TeacherAdminScreen: React.FC<any> = (props) => {
     try {
       const data = await apiJson<TeacherStudent[]>('/courses/mine/students');
       setStudents(Array.isArray(data) ? data : []);
+    } catch (error) {
+      console.error('Failed to load teacher students:', error);
+      setStudents([]);
     } finally {
       setLoadingStudents(false);
     }
@@ -435,15 +441,15 @@ const TeacherAdminScreen: React.FC<any> = (props) => {
         const updated = await apiJson<Quiz>(`/quizzes/${editingQuiz.id}`, { method: 'PATCH' }, { title: quizTitle });
         setQuizzesByLesson(prev => ({ ...prev, [targetLesson.id]: (prev[targetLesson.id] || []).map(q => q.id === updated.id ? updated : q) }));
       } else {
-        console.log('📤 Sending POST /quizzes:', { title: quizTitle, lessonId: targetLesson.id });
+        console.log('[Quiz] Sending POST /quizzes:', { title: quizTitle, lessonId: targetLesson.id });
         const created = await apiJson<Quiz>('/quizzes', { method: 'POST' }, { title: quizTitle, lessonId: targetLesson.id });
-        console.log('✅ Quiz created:', created);
+        console.log('[Quiz] Created:', created);
         setQuizzesByLesson(prev => ({ ...prev, [targetLesson.id]: [...(prev[targetLesson.id] || []), created] }));
         
         // Link the quiz to the lesson
-        console.log("🔗 Linking quiz", created.id, 'to lesson', targetLesson.id);
+        console.log('[Quiz] Linking quiz', created.id, 'to lesson', targetLesson.id);
         await apiJson(`/lessons/${targetLesson.id}`, { method: 'PATCH' }, { quizId: created.id });
-        console.log('✅ Quiz linked to lesson');
+        console.log('[Quiz] Linked to lesson');
         
         // Immediately open the inline editor
         setQuizModalVisible(false);
@@ -454,7 +460,7 @@ const TeacherAdminScreen: React.FC<any> = (props) => {
         return;
       }
     } catch (error) {
-      console.error('❌ Error saving quiz:', error);
+      console.error('[Quiz] Error saving quiz:', error);
       alert('Error: ' + (error instanceof Error ? error.message : String(error)));
     } finally {
       setQuizSubmitting(false);
@@ -472,7 +478,7 @@ const TeacherAdminScreen: React.FC<any> = (props) => {
 
   const toggleStatisticsView = async () => {
     if (!showStatistics) {
-      await Promise.all([loadTeacherStats(), loadTeacherStudents()]);
+      await Promise.allSettled([loadTeacherStats(), loadTeacherStudents()]);
     }
     setShowStatistics(prev => !prev);
   };

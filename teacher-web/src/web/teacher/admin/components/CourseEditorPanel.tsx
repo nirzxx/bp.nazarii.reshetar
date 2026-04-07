@@ -22,6 +22,8 @@ export type CourseEditorPanelProps = {
 };
 
 const CourseEditorPanel: React.FC<CourseEditorPanelProps> = ({ course, lessons, quizzesByLesson, loadingLessons, onEditCourse, onDeleteCourse, onAddLesson, onEditLesson, onDeleteLesson, onAddQuiz, onEditQuiz, onDeleteQuiz }) => {
+  const [isAddButtonHovered, setIsAddButtonHovered] = React.useState(false);
+
   if (!course) {
     return (
       <View style={styles.placeholder}>
@@ -49,8 +51,17 @@ const CourseEditorPanel: React.FC<CourseEditorPanelProps> = ({ course, lessons, 
 
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Lessons</Text>
-        <Pressable style={styles.addBtn} onPress={onAddLesson}>
-          <Ionicons name="add" size={16} color={theme.colors.background} />
+        <Pressable
+          style={({ pressed }) => [
+            styles.addBtn,
+            isAddButtonHovered && styles.addBtnHover,
+            pressed && styles.addBtnPressed,
+          ]}
+          onPress={onAddLesson}
+          onHoverIn={() => setIsAddButtonHovered(true)}
+          onHoverOut={() => setIsAddButtonHovered(false)}
+        >
+          <Ionicons name="add" size={16} color={theme.colors.textSecondary} />
           <Text style={styles.addBtnText}>Add lesson</Text>
         </Pressable>
       </View>
@@ -141,16 +152,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: theme.spacing.xs,
+    minHeight: 32,
     paddingHorizontal: theme.spacing.md,
     paddingVertical: theme.spacing.xs,
-    borderRadius: theme.borderRadius.round,
-    backgroundColor: theme.colors.primary,
+    borderRadius: theme.borderRadius.md,
+    backgroundColor: theme.colors.surface,
     borderWidth: 1,
-    borderColor: theme.colors.primaryDark,
+    borderColor: theme.colors.border,
+  },
+  addBtnHover: {
+    backgroundColor: theme.colors.surfaceSecondary,
+  },
+  addBtnPressed: {
+    opacity: 0.85,
   },
   addBtnText: {
-    ...theme.typography.label,
-    color: theme.colors.background,
+    ...theme.typography.bodySmall,
+    color: theme.colors.textPrimary,
+    fontWeight: '600',
   },
   loading: {
     ...theme.typography.body,

@@ -38,10 +38,17 @@ function AppNavigator() {
 
   return (
     <Stack.Navigator>
-      {!isLoggedIn ? (
-        <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
-      ) : role !== 'teacher' ? (
-        <Stack.Screen name="AccessDenied" component={AccessDeniedScreen} options={{ title: 'Access denied' }} />
+      {!isLoggedIn || role !== 'teacher' ? (
+        <Stack.Screen
+          name="Login"
+          component={LoginScreen}
+          initialParams={
+            role !== 'teacher'
+              ? { accessDeniedMessage: 'Access denied. Please log in with a teacher account.' }
+              : undefined
+          }
+          options={{ headerShown: false }}
+        />
       ) : (
         <>
           <Stack.Screen name="TeacherAdmin" component={TeacherAdminScreen} options={{ headerShown: false }} />
@@ -54,18 +61,7 @@ function AppNavigator() {
   );
 }
 
-function AccessDeniedScreen() {
-  return (
-    <View style={styles.container}>
-      <View style={styles.card}>
-        <Text style={styles.title}>Access denied</Text>
-        <Text style={styles.subtitle}>Please log in with a teacher account.</Text>
-      </View>
-    </View>
-  );
-}
-
-function LoginScreen() {
+function LoginScreen({ route }: any) {
   const { login, register } = useAuth();
   const [isRegistering, setIsRegistering] = React.useState(false);
   // залишаємо лише одне оголошення email
@@ -75,6 +71,12 @@ function LoginScreen() {
   const [registrationCode, setRegistrationCode] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
+
+  React.useEffect(() => {
+    if (route?.params?.accessDeniedMessage) {
+      setError(route.params.accessDeniedMessage);
+    }
+  }, [route?.params?.accessDeniedMessage]);
 
   const handleLogin = async () => {
     try {

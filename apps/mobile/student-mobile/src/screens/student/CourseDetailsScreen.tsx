@@ -120,8 +120,13 @@ export default function CourseDetailsScreen({ navigation, route }: Props) {
   }
 
   // API returns lessons directly, not grouped in modules
-  const lessons = course.lessons || [];
-  const totalLessons = lessons.length;
+  const lessons = Array.isArray(course.lessons) ? course.lessons : [];
+  const visibleLessons = lessons.filter((lesson: any) => {
+    const hasContent = String(lesson?.content ?? '').trim().length > 0;
+    const hasAttachment = String(lesson?.attachment_url ?? lesson?.attachmentUrl ?? '').trim().length > 0;
+    const hasQuiz = lesson?.quiz_id != null || lesson?.quizId != null;
+    return hasContent || hasAttachment || hasQuiz;
+  });
 
   return (
     <SafeAreaView style={styles.container}>
@@ -142,17 +147,10 @@ export default function CourseDetailsScreen({ navigation, route }: Props) {
           <Text style={styles.description}>{course.description}</Text>
         </View>
 
-        <View style={styles.statsCard}>
-          <View style={styles.statItem}>
-            <Text style={styles.statValue}>{totalLessons}</Text>
-            <Text style={styles.statLabel}>{t('courseLessonsInCourse')}</Text>
-          </View>
-        </View>
-
-        {lessons.length > 0 && (
+        {visibleLessons.length > 0 && (
           <View style={styles.modulesSection}>
             <Text style={styles.sectionTitle}>{t('courseLessonsTitle')}</Text>
-            {lessons.map((lesson: any, index: number) => {
+            {visibleLessons.map((lesson: any, index: number) => {
               return (
                 <LessonItem
                   key={lesson.id}
@@ -252,51 +250,24 @@ const styles = StyleSheet.create({
     color: theme.colors.textSecondary,
   },
   descriptionCard: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.borderRadius.lg,
-    padding: theme.spacing.lg,
-    marginBottom: theme.spacing.lg,
-    ...theme.shadows.sm,
+    backgroundColor: 'transparent',
+    borderRadius: 0,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
+    paddingHorizontal: 0,
+    paddingVertical: theme.spacing.lg,
+    marginBottom: theme.spacing.sm,
   },
   descriptionTitle: {
-    fontSize: theme.typography.h3.fontSize,
+    fontSize: theme.typography.body.fontSize,
     fontWeight: '600',
     color: theme.colors.textPrimary,
-    marginBottom: theme.spacing.md,
+    marginBottom: theme.spacing.sm,
   },
   description: {
     fontSize: theme.typography.body.fontSize,
     color: theme.colors.textSecondary,
-    lineHeight: 24,
-  },
-  statsCard: {
-    backgroundColor: theme.colors.surface,
-    borderRadius: theme.borderRadius.lg,
-    padding: theme.spacing.lg,
-    marginBottom: theme.spacing.lg,
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    alignItems: 'center',
-    ...theme.shadows.sm,
-  },
-  statItem: {
-    alignItems: 'center',
-    flex: 1,
-  },
-  statValue: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: theme.colors.primary,
-    marginBottom: theme.spacing.xs,
-  },
-  statLabel: {
-    fontSize: theme.typography.caption.fontSize,
-    color: theme.colors.textSecondary,
-  },
-  statDivider: {
-    width: 1,
-    height: 40,
-    backgroundColor: theme.colors.border,
+    lineHeight: theme.typography.body.lineHeight,
   },
   modulesSection: {
     marginBottom: theme.spacing.xl,

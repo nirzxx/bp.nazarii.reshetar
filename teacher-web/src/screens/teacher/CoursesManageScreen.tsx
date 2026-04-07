@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, FlatList, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
+import { Ionicons } from '@expo/vector-icons';
 import { listCourses } from 'src/store/courses';
 import { CourseItem } from 'src/components/CourseItem';
 import { theme } from 'src/styles/theme';
@@ -43,7 +44,7 @@ export default function TeacherCoursesManageScreen({ navigation }: any) {
         )}
         ListEmptyComponent={(
           <View style={styles.emptyState}>
-            <Text style={styles.emptyIcon}>📚</Text>
+            <Ionicons name="library-outline" size={34} color={theme.colors.textSecondary} style={styles.emptyIcon} />
             <Text style={styles.emptyTitle}>No courses</Text>
             <Text style={styles.emptySubtitle}>Create your first course to get started</Text>
           </View>
@@ -121,7 +122,7 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.border,
   },
   emptyIcon: {
-    fontSize: 36,
+    marginBottom: theme.spacing.xs,
   },
   emptyTitle: {
     ...theme.typography.h4,

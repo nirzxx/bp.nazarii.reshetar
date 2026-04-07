@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
+import { Ionicons } from '@expo/vector-icons';
 import { theme } from 'src/styles/theme';
 import { ScreenContainer } from 'src/components/ScreenContainer';
 import { SearchInput } from 'src/components/SearchInput';
@@ -24,6 +25,8 @@ type Course = {
   description?: string;
   teacher: string;
   lessonsCount: number;
+  lessonSearchText?: string;
+  isPasswordProtected?: boolean;
 };
 
 const { width } = Dimensions.get('window');
@@ -46,14 +49,45 @@ export default function SearchScreen({ navigation }: any) {
       // Load ALL available courses for browsing and searching
       const data = await listCourses();
       const formatted: Course[] = data
-        .map((c: any) => ({
-          id: String(c.id),
-          title: c.title,
-          description: c.description || '',
-          teacher: c.teacher || t('teacherDefault'),
-          lessonsCount: Number(c.lessons_count ?? c.lessons?.length ?? 0),
-        }))
-        .filter((c: Course) => c.lessonsCount > 0);
+        .map((c: any) => {
+          const lessons = Array.isArray(c.lessons) ? c.lessons : [];
+          const lessonsCountFromApi = Number(c.lessons_count_with_material ?? c.lessons_count ?? 0);
+          const lessonHasMaterial = (lesson: any) => {
+            const content = String(lesson?.content ?? '').trim();
+            const attachment = String(lesson?.attachment_url ?? lesson?.attachmentUrl ?? '').trim();
+            const hasQuiz = lesson?.quiz_id != null || lesson?.quizId != null;
+            return Boolean(content || attachment || hasQuiz);
+          };
+          const inferredLessonsCount = lessons.filter((lesson: any) => {
+            return lessonHasMaterial(lesson);
+          }).length;
+          const lessonSearchText = lessons
+            .map((lesson: any) => {
+              if (!lessonHasMaterial(lesson)) {
+                return '';
+              }
+              const title = String(lesson?.title ?? '').trim();
+              const content = String(lesson?.content ?? '').trim();
+              const attachment = String(lesson?.attachment_url ?? lesson?.attachmentUrl ?? '').trim();
+              return [title, content, attachment].filter(Boolean).join(' ');
+            })
+            .filter(Boolean)
+            .join(' ')
+            .toLowerCase();
+
+          const lessonsCount = lessons.length > 0 ? inferredLessonsCount : lessonsCountFromApi;
+
+          return {
+            id: String(c.id),
+            title: c.title,
+            description: c.description || '',
+            teacher: c.teacher || t('teacherDefault'),
+            lessonsCount,
+            lessonSearchText,
+            isPasswordProtected: Boolean(String(c.password ?? '').trim()),
+          };
+        })
+        .filter((course) => course.lessonsCount > 0);
       setAllCourses(formatted);
       logSuccess('LOAD_ALL_COURSES');
     } catch (error) {
@@ -68,7 +102,8 @@ export default function SearchScreen({ navigation }: any) {
     const query = searchQuery.toLowerCase();
     return allCourses.filter((course) =>
       course.title.toLowerCase().includes(query) ||
-      (course.description?.toLowerCase().includes(query) ?? false)
+      (course.description?.toLowerCase().includes(query) ?? false) ||
+      (course.lessonSearchText?.includes(query) ?? false)
     );
   }, [allCourses, searchQuery]);
 
@@ -91,8 +126,9 @@ export default function SearchScreen({ navigation }: any) {
             id: c.id,
             title: c.title,
             progress: 0,
-            lessonsCount: 0,
+            lessonsCount: c.lessonsCount,
             author: teacherName,
+            isPasswordProtected: c.isPasswordProtected,
             status: 'not-started' as const,
           })),
         });
@@ -132,7 +168,7 @@ export default function SearchScreen({ navigation }: any) {
           </View>
         ) : filteredCourses.length === 0 ? (
           <View style={styles.centerContainer}>
-            <Text style={styles.emptyText}>📚</Text>
+            <Ionicons name="library-outline" size={48} color={theme.colors.textSecondary} style={styles.emptyIcon} />
             <Text style={styles.emptyTitle}>{t('searchEmptyTitle')}</Text>
             {searchQuery && (
               <Text style={styles.emptySubtitle}>{t('searchEmptySubtitle')}</Text>
@@ -196,8 +232,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  emptyText: {
-    fontSize: 48,
+  emptyIcon: {
     marginBottom: theme.spacing.md,
   },
   emptyTitle: {

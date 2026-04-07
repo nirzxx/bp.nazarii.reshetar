@@ -283,7 +283,7 @@ export default function LessonEditScreen({ navigation, route }: Props) {
 
         {blocks.length === 0 && (
           <View style={styles.emptyState}>
-            <Text style={styles.emptyIcon}>📝</Text>
+            <Ionicons name="document-text-outline" size={44} color={theme.colors.textSecondary} style={styles.emptyIcon} />
             <Text style={styles.emptyText}>No content blocks</Text>
             <Text style={styles.emptySubtext}>Add text blocks or images</Text>
           </View>
@@ -293,7 +293,7 @@ export default function LessonEditScreen({ navigation, route }: Props) {
           <View key={block.id} style={styles.block}>
             <View style={styles.blockHeader}>
               <Text style={styles.blockType}>
-                {block.type === 'text' ? '📝 Text' : block.type === 'image' ? '🖼️ Image' : '💻 Code'}
+                {block.type === 'text' ? 'Text' : block.type === 'image' ? 'Image' : 'Code'}
               </Text>
               <View style={styles.blockActions}>
                 {index > 0 && (

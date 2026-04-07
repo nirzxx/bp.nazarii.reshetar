@@ -12,6 +12,7 @@ import ModuleScreen from 'src/screens/student/ModuleScreen';
 import LessonScreen from 'src/screens/student/LessonScreen';
 import QuizScreen from 'src/screens/student/QuizScreen';
 import ChangePasswordScreen from 'src/screens/student/ChangePasswordScreen';
+import EditProfileScreen from 'src/screens/student/EditProfileScreen';
 import PdfViewerScreen from 'src/screens/student/PdfViewerScreen';
 import { RootStackParamList, ROUTES } from 'src/types/navigation';
 import { NativeStackNavigationOptions } from '@react-navigation/native-stack';
@@ -126,6 +127,14 @@ function AppNavigator() {
             }} 
           />
           <Stack.Screen 
+            name="EditProfile" 
+            component={EditProfileScreen} 
+            options={{ 
+              title: 'Edit Full Name',
+              ...darkHeaderOptions,
+            }} 
+          />
+          <Stack.Screen 
             name="LessonDetail" 
             component={LessonDetailScreen} 
             options={{ 
@@ -175,17 +184,18 @@ function LoginScreen() {
   const [isRegistering, setIsRegistering] = React.useState(false);
   const [email, setEmail] = React.useState('');
   const [password, setPassword] = React.useState('');
-  const [fullName, setFullName] = React.useState('');
+  const [firstName, setFirstName] = React.useState('');
+  const [lastName, setLastName] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
 
-  const handleFullNameChange = (text: string) => {
-    if (isRegistering && text && !validateLatinOnly(text.replace(/ /g, ''))) {
-      setError('Full name can only contain Latin letters and spaces');
+  const handleNamePartChange = (setter: (value: string) => void) => (text: string) => {
+    if (isRegistering && text && !validateLatinOnly(text)) {
+      setError('Name can only contain Latin letters');
       return;
     }
     setError(null);
-    setFullName(text);
+    setter(text);
   };
 
   const handleEmailChange = (text: string) => {
@@ -218,13 +228,13 @@ function LoginScreen() {
       setError(null);
 
       // Validation
-      if (!password || !email || !fullName) {
+      if (!password || !email || !firstName || !lastName) {
         setError('All fields are required');
         return;
       }
 
-      if (!validateLatinOnly(fullName.replace(/ /g, ''))) {
-        setError('Full name can only contain Latin letters and spaces');
+      if (!validateLatinOnly(firstName) || !validateLatinOnly(lastName)) {
+        setError('Name can only contain Latin letters');
         return;
       }
 
@@ -239,7 +249,7 @@ function LoginScreen() {
       }
 
       setLoading(true);
-      await register(password, email, fullName);
+      await register(password, email, `${firstName.trim()} ${lastName.trim()}`);
 
       // Auto-login after successful registration
       await login(email, password);
@@ -261,9 +271,16 @@ function LoginScreen() {
         {isRegistering ? (
           <>
             <TextInput
-              placeholder="Full Name"
-              value={fullName}
-              onChangeText={handleFullNameChange}
+              placeholder="First Name"
+              value={firstName}
+              onChangeText={handleNamePartChange(setFirstName)}
+              style={styles.input}
+              autoCapitalize="words"
+            />
+            <TextInput
+              placeholder="Last Name"
+              value={lastName}
+              onChangeText={handleNamePartChange(setLastName)}
               style={styles.input}
               autoCapitalize="words"
             />
@@ -313,7 +330,8 @@ function LoginScreen() {
             setIsRegistering(!isRegistering);
             setError(null);
             setEmail('');
-            setFullName('');
+            setFirstName('');
+            setLastName('');
           }}
         >
           <Text style={styles.switchButtonText}>

@@ -9,13 +9,13 @@ export type CourseColumnItem = {
   progress?: number;
   author?: string;
   lessonsCount?: number;
+  isPasswordProtected?: boolean;
   status?: 'not-started' | 'in-progress' | 'completed';
   showSubscribe?: boolean;
 };
 
 type CourseColumnProps = {
   teacherName: string;
-  teacherAvatar?: string;
   courses: CourseColumnItem[];
   onCoursePress: (courseId: string) => void;
   onSubscribe?: (courseId: string) => void;
@@ -23,7 +23,6 @@ type CourseColumnProps = {
 
 export const CourseColumn: React.FC<CourseColumnProps> = ({
   teacherName,
-  teacherAvatar,
   courses,
   onCoursePress,
   onSubscribe,
@@ -34,11 +33,6 @@ export const CourseColumn: React.FC<CourseColumnProps> = ({
   return (
     <View style={[styles.column, { width: columnWidth }]}>
       <View style={styles.teacherHeader}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>
-            {teacherAvatar ? teacherAvatar : teacherName.charAt(0)}
-          </Text>
-        </View>
         <Text style={styles.teacherName} numberOfLines={1}>
           {teacherName}
         </Text>
@@ -51,6 +45,7 @@ export const CourseColumn: React.FC<CourseColumnProps> = ({
             progress={course.progress}
             author={course.author}
             lessonsCount={course.lessonsCount}
+            isPasswordProtected={course.isPasswordProtected}
             status={course.status}
             showSubscribe={course.showSubscribe}
             onPress={() => onCoursePress(course.id)}
@@ -71,21 +66,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: theme.spacing.md,
     paddingHorizontal: theme.spacing.md,
-  },
-  avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: theme.colors.surface,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: theme.spacing.sm,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-  },
-  avatarText: {
-    color: theme.colors.textPrimary,
-    fontWeight: '700' as '700',
   },
   teacherName: {
     flex: 1,

@@ -8,7 +8,7 @@ import { theme } from 'src/styles/theme';
 import { useResponsive, getResponsiveContainerStyle } from 'src/styles/responsive';
 import { FullScreenTextEditor } from 'src/components/FullScreenTextEditor';
 
-const API_URL = 'http://localhost:4000';
+const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:4000';
 
 // Web file input ref
 let webFileInput: HTMLInputElement | null = null;

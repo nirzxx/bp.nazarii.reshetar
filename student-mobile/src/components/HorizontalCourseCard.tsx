@@ -8,6 +8,7 @@ type HorizontalCourseCardProps = {
   progress?: number;
   author?: string;
   lessonsCount?: number;
+  isPasswordProtected?: boolean;
   status?: 'not-started' | 'in-progress' | 'completed';
   onPress: () => void;
   showSubscribe?: boolean;
@@ -19,6 +20,7 @@ export const HorizontalCourseCard: React.FC<HorizontalCourseCardProps> = ({
   progress = 0,
   author,
   lessonsCount,
+  isPasswordProtected = false,
   status = 'not-started',
   onPress,
   showSubscribe = false,
@@ -49,6 +51,9 @@ export const HorizontalCourseCard: React.FC<HorizontalCourseCardProps> = ({
       {/* Metadata */}
       <View style={styles.metadata}>
         {author && <Text style={styles.author} numberOfLines={1}>{author}</Text>}
+        <Text style={styles.protectionLabel}>
+          {isPasswordProtected ? 'Password required' : 'Open enrollment'}
+        </Text>
         {lessonsCount !== undefined && (
           <Text style={styles.lessonsCount}>{lessonsCount} {t('courseLessonsSuffix')}</Text>
         )}
@@ -121,6 +126,10 @@ const styles = StyleSheet.create({
   author: {
     fontSize: theme.typography.bodySmall.fontSize,
     color: theme.colors.textSecondary,
+  },
+  protectionLabel: {
+    fontSize: theme.typography.caption.fontSize,
+    color: theme.colors.primary,
   },
   lessonsCount: {
     fontSize: theme.typography.caption.fontSize,

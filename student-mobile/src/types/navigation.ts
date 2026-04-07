@@ -26,6 +26,7 @@ export type RootStackParamList = {
   PdfViewer: { url: string; title?: string };
   LessonDetail: { lesson: any };
   ChangePassword: undefined;
+  EditProfile: undefined;
 };
 
 export type CourseDetailsScreenNavigationProp = NativeStackNavigationProp<

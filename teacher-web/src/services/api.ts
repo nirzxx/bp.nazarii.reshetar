@@ -130,7 +130,7 @@ export async function apiJson<T>(path: string, options: RequestInit = {}, body?:
     return headers;
   };
 
-  console.log('🌐 API Request:', { method: options.method || 'GET', path, body });
+  console.log('[API] Request:', { method: options.method || 'GET', path, body });
 
   try {
     let response = await fetchWithBody(path, {
@@ -150,23 +150,23 @@ export async function apiJson<T>(path: string, options: RequestInit = {}, body?:
       }
     }
 
-    console.log('📡 API Response:', { status: response.status, ok: response.ok });
+    console.log('[API] Response:', { status: response.status, ok: response.ok });
 
     if (!response.ok) {
       const message = await safeReadText(response);
       if (response.status === 401 && !isAuthPath(path) && attemptedRefresh) {
         authFailureHandler?.();
       }
-      console.error('❌ API Error:', { status: response.status, message });
+      console.error('[API] Error:', { status: response.status, message });
       throw new Error(message || `Request failed (${response.status})`);
     }
 
     const text = await response.text();
     const result = text ? (JSON.parse(text) as T) : (undefined as unknown as T);
-    console.log('✅ API Success:', result);
+    console.log('[API] Success:', result);
     return result;
   } catch (error) {
-    console.error('❌ API Fetch Error:', error);
+    console.error('[API] Fetch Error:', error);
     throw error;
   }
 }

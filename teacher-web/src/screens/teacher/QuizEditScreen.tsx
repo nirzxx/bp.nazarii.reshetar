@@ -352,7 +352,7 @@ export default function QuizEditScreen({ route, navigation }: any) {
 
           {quiz.questions.length === 0 && (
             <View style={styles.emptyState}>
-              <Text style={styles.emptyIcon}>📝</Text>
+              <Ionicons name="document-text-outline" size={44} color={theme.colors.textSecondary} style={styles.emptyIcon} />
               <Text style={styles.emptyText}>No questions yet</Text>
               <Text style={styles.emptySubtext}>Tap "Add Question" to create your first question</Text>
             </View>

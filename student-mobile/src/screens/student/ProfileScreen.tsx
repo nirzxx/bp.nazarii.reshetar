@@ -21,7 +21,13 @@ const ProfileScreen = ({ navigation }: any) => {
   const { email, fullName, logout } = useAuth();
   const { language, setLanguage, t } = useLanguage();
   const [pushNotifications, setPushNotifications] = useState(true);
-  const [offlineMode, setOfflineMode] = useState(false);
+  const avatarInitials = (fullName || email || t('profileUserFallback'))
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join('');
 
   const handleLogout = () => {
     logout();
@@ -37,9 +43,9 @@ const ProfileScreen = ({ navigation }: any) => {
           {/* Profile Header */}
           <View style={styles.profileHeader}>
             <View style={styles.avatar}>
-              <Text style={styles.avatarText}>👤</Text>
+              <Text style={styles.avatarText}>{avatarInitials}</Text>
             </View>
-            <Text style={styles.displayName}>{fullName || email || 'User'}</Text>
+            <Text style={styles.displayName}>{fullName || email || t('profileUserFallback')}</Text>
             <Text style={styles.email}>{email || t('profileNoEmail')}</Text>
           </View>
 
@@ -54,13 +60,6 @@ const ProfileScreen = ({ navigation }: any) => {
               value={pushNotifications}
             />
 
-            <SettingItem
-              icon="📡"
-              label={t('profileOffline')}
-              onValueChange={setOfflineMode}
-              value={offlineMode}
-            />
-
             <LanguageSetting
               label={t('profileLanguage')}
               value={language}
@@ -71,6 +70,11 @@ const ProfileScreen = ({ navigation }: any) => {
           {/* Account Actions */}
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>{t('profileAccount')}</Text>
+
+            <SecondaryButton
+              title={t('profileEditName')}
+              onPress={() => navigation.navigate('EditProfile')}
+            />
 
             <SecondaryButton
               title={t('profileChangePassword')}
@@ -86,7 +90,7 @@ const ProfileScreen = ({ navigation }: any) => {
           {/* App Info */}
           <View style={styles.appInfo}>
             <Text style={styles.appInfoText}>Tech E-Learn</Text>
-            <Text style={styles.appVersion}>Version 0.1.0</Text>
+            <Text style={styles.appVersion}>{t('appVersionTemplate').replace('{version}', '0.1.0')}</Text>
           </View>
         </ScrollView>
       </ScreenContainer>
@@ -136,6 +140,7 @@ const LanguageSetting = ({
   value: AppLanguage;
   onChange: (value: AppLanguage) => void;
 }) => {
+  const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const selected = languageOptions.find((option) => option.key === value);
 
@@ -144,7 +149,7 @@ const LanguageSetting = ({
       <TouchableOpacity style={styles.languageSelector} onPress={() => setOpen(true)} activeOpacity={0.8}>
         <View style={styles.languageSelectorLeft}>
           <Text style={styles.settingText}>{label}</Text>
-          <Text style={styles.languageValue}>{selected?.label || 'English'}</Text>
+          <Text style={styles.languageValue}>{selected?.label || t('languageDefaultLabel')}</Text>
         </View>
       </TouchableOpacity>
 
@@ -198,7 +203,9 @@ const styles = StyleSheet.create({
     ...theme.shadows.md,
   },
   avatarText: {
-    fontSize: 48,
+    fontSize: 34,
+    fontWeight: '700' as '700',
+    color: theme.colors.textPrimary,
   },
   displayName: {
     fontSize: theme.typography.h3.fontSize,

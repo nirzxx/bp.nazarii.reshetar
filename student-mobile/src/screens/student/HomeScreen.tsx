@@ -8,6 +8,7 @@ import {
   ScrollView,
   Dimensions,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { theme } from 'src/styles/theme';
 import { ScreenContainer } from 'src/components/ScreenContainer';
@@ -36,9 +37,77 @@ type TeacherColumn = {
 const { width } = Dimensions.get('window');
 const columnSnapInterval = width * 0.85 + theme.spacing.lg;
 
+const toTitleCase = (value: string) =>
+  value
+    .split(' ')
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+    .join(' ');
+
+const buildNameFromEmail = (email: string | null | undefined) => {
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+  if (!normalizedEmail.includes('@')) return null;
+
+  const localPart = normalizedEmail.split('@')[0];
+  const tokens = localPart
+    .split(/[._-]+/)
+    .map((part) => part.trim())
+    .filter((part) => /^[a-zA-Z]+$/.test(part));
+
+  if (tokens.length < 2) return null;
+  return toTitleCase(tokens.join(' '));
+};
+
+const resolveDisplayName = (fullName: string | null | undefined, email: string | null | undefined) => {
+  const normalizedName = String(fullName || '').trim().replace(/\s+/g, ' ');
+  if (!normalizedName) {
+    return buildNameFromEmail(email) || email || 'Student';
+  }
+
+  const nameTokens = normalizedName.split(' ').filter(Boolean);
+  if (nameTokens.length >= 2) {
+    return normalizedName;
+  }
+
+  const derivedFromEmail = buildNameFromEmail(email);
+  if (derivedFromEmail) {
+    const derivedTokens = derivedFromEmail.toLowerCase().split(' ');
+    if (derivedTokens.includes(normalizedName.toLowerCase())) {
+      return derivedFromEmail;
+    }
+  }
+
+  return normalizedName;
+};
+
+const resolveTeacherName = (course: any, fallback: string) => {
+  const candidates = [
+    course?.teacher,
+    course?.teacherName,
+    course?.teacher_name,
+    course?.author,
+    course?.full_name,
+    course?.teacherFullName,
+    course?.teacher_full_name,
+    course?.email,
+    course?.teacherEmail,
+    course?.teacher_email,
+  ];
+
+  for (const candidate of candidates) {
+    const value = String(candidate ?? '').trim();
+    if (value) {
+      return value;
+    }
+  }
+
+  return fallback;
+};
+
 export default function HomeScreen({ navigation }: any) {
   const { fullName, email, userId } = useAuth();
   const { t } = useLanguage();
+  const displayName = useMemo(() => resolveDisplayName(fullName, email), [fullName, email]);
   const [courses, setCourses] = React.useState<Course[]>([]);
   const [stats, setStats] = React.useState({
     totalEnrolled: 0,
@@ -66,7 +135,7 @@ export default function HomeScreen({ navigation }: any) {
         title: c.title,
         description: c.description,
         progress: Number(c.progress ?? 0),
-        teacher: 'Teacher',
+        teacher: resolveTeacherName(c, t('teacherDefault')),
         lessonsCount: Number(c.lessons_count ?? c.lessons?.length ?? 0),
       }));
 
@@ -165,29 +234,29 @@ export default function HomeScreen({ navigation }: any) {
         >
           {/* Header */}
           <View style={styles.header}>
-            <Text style={styles.greeting}>{t('homeGreeting')}, {fullName || email || 'Student'}!</Text>
+            <Text style={styles.greeting}>{t('homeGreeting')}, {displayName}!</Text>
             <Text style={styles.subtitle}>{t('homeSubtitle')}</Text>
           </View>
 
           {/* Stats Cards */}
           <View style={styles.statsContainer}>
             <StatCard
-              icon="📚"
+              iconName="library-outline"
               label={t('statEnrolled')}
               value={stats.totalEnrolled}
               color="#4F46E5"
             />
             <StatCard
-              icon="🔥"
+              iconName="flame-outline"
               label={t('statInProgress')}
               value={stats.inProgress}
               color="#F59E0B"
             />
             <StatCard
-              icon="✅"
+              iconName="checkmark-circle-outline"
               label={t('statCompleted')}
               value={stats.completed}
-              color="#FACC15"
+              color="#22C55E"
             />
           </View>
 
@@ -241,19 +310,19 @@ export default function HomeScreen({ navigation }: any) {
 }
 
 const StatCard = ({
-  icon,
+  iconName,
   label,
   value,
   color,
 }: {
-  icon: string;
+  iconName: React.ComponentProps<typeof Ionicons>['name'];
   label: string;
   value: number;
   color: string;
 }) => {
   return (
     <View style={[styles.statCard, { borderLeftColor: color }]}>
-      <Text style={styles.statIcon}>{icon}</Text>
+      <Ionicons name={iconName} size={24} color={color} style={styles.statIcon} />
       <Text style={styles.statValue}>{value}</Text>
       <Text style={styles.statLabel}>{label}</Text>
     </View>

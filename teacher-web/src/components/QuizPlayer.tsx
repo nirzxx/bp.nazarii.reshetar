@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Linking, ActivityIndicator, Animated } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { Quiz, QuizTile } from 'src/types/Quiz';
 import { getQuiz, submitAttempt } from 'src/store/quizzes';
 import { useAuth } from 'src/store/AuthContext';
@@ -234,7 +235,7 @@ export function QuizPlayer({ quizId, onSubmitted }: { quizId: number; onSubmitte
             questions.map(renderQuestion)
           ) : (
             <View style={styles.emptyContainer}>
-              <Text style={styles.emptyIcon}>📝</Text>
+              <Ionicons name="document-text-outline" size={44} color={theme.colors.textSecondary} style={styles.emptyIcon} />
               <Text style={styles.emptyText}>No questions in this quiz</Text>
             </View>
           )

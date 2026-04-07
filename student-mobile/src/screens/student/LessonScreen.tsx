@@ -474,7 +474,7 @@ export default function LessonScreen({ navigation, route }: Props) {
               return (
                 <View key={tile.id || index} style={styles.videoPlaceholder}>
                   <Ionicons name="play-circle" size={64} color={theme.colors.primary} />
-                  <Text style={styles.videoText}>Video lesson</Text>
+                  <Text style={styles.videoText}>{t('lessonVideo')}</Text>
                 </View>
               );
             }

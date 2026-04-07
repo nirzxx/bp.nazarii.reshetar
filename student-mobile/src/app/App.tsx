@@ -3,7 +3,7 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, Platform } from 'react-native';
 import { AuthProvider, useAuth } from 'src/store/AuthContext';
-import { LanguageProvider } from 'src/store/LanguageContext';
+import { LanguageProvider, useLanguage } from 'src/store/LanguageContext';
 import { ThemeProvider } from 'src/styles/ThemeProvider';
 import { StudentBottomTabs } from 'src/navigation/BottomTabs';
 import LessonDetailScreen from 'src/screens/student/LessonDetailScreen';
@@ -12,6 +12,7 @@ import ModuleScreen from 'src/screens/student/ModuleScreen';
 import LessonScreen from 'src/screens/student/LessonScreen';
 import QuizScreen from 'src/screens/student/QuizScreen';
 import ChangePasswordScreen from 'src/screens/student/ChangePasswordScreen';
+import EditProfileScreen from 'src/screens/student/EditProfileScreen';
 import PdfViewerScreen from 'src/screens/student/PdfViewerScreen';
 import { RootStackParamList, ROUTES } from 'src/types/navigation';
 import { NativeStackNavigationOptions } from '@react-navigation/native-stack';
@@ -55,12 +56,17 @@ export default function App() {
 
 function AppNavigator() {
   const { isAuthReady, isLoggedIn, role } = useAuth();
+  const { t } = useLanguage();
+  const localizedHeaderOptions: NativeStackNavigationOptions = {
+    ...darkHeaderOptions,
+    headerBackTitle: t('navBack'),
+  };
 
   if (!isAuthReady) {
     return (
       <View style={styles.container}>
         <View style={styles.card}>
-          <Text style={styles.subtitle}>Restoring session...</Text>
+          <Text style={styles.subtitle}>{t('authRestoringSession')}</Text>
         </View>
       </View>
     );
@@ -81,56 +87,64 @@ function AppNavigator() {
             name={ROUTES.COURSE_DETAILS}
             component={CourseDetailsScreen} 
             options={{ 
-              title: 'Course details',
-              ...darkHeaderOptions,
+              title: t('navCourseDetails'),
+              ...localizedHeaderOptions,
             }} 
           />
           <Stack.Screen 
             name={ROUTES.MODULE}
             component={ModuleScreen} 
             options={{ 
-              title: 'Module',
-              ...darkHeaderOptions,
+              title: t('navModule'),
+              ...localizedHeaderOptions,
             }} 
           />
           <Stack.Screen 
             name={ROUTES.LESSON}
             component={LessonScreen} 
             options={{ 
-              title: 'Lesson',
-              ...darkHeaderOptions,
+              title: t('navLesson'),
+              ...localizedHeaderOptions,
             }} 
           />
           <Stack.Screen 
             name={ROUTES.QUIZ}
             component={QuizScreen} 
             options={{ 
-              title: 'Quiz',
-              ...darkHeaderOptions,
+              title: t('navQuiz'),
+              ...localizedHeaderOptions,
             }} 
           />
           <Stack.Screen
             name={ROUTES.PDF_VIEWER}
             component={PdfViewerScreen}
             options={{
-              title: 'PDF Viewer',
-              ...darkHeaderOptions,
+              title: t('navPdfViewer'),
+              ...localizedHeaderOptions,
             }}
           />
           <Stack.Screen 
             name="ChangePassword" 
             component={ChangePasswordScreen} 
             options={{ 
-              title: 'Change Password',
-              ...darkHeaderOptions,
+              title: t('commonChangePassword'),
+              ...localizedHeaderOptions,
+            }} 
+          />
+          <Stack.Screen 
+            name="EditProfile" 
+            component={EditProfileScreen} 
+            options={{ 
+              title: t('navEditFullName'),
+              ...localizedHeaderOptions,
             }} 
           />
           <Stack.Screen 
             name="LessonDetail" 
             component={LessonDetailScreen} 
             options={{ 
-              title: 'Lesson',
-              ...darkHeaderOptions,
+              title: t('navLesson'),
+              ...localizedHeaderOptions,
             }} 
           />
         </>
@@ -147,14 +161,15 @@ function AppNavigator() {
 
 function StudentOnlyScreen() {
   const { logout } = useAuth();
+  const { t } = useLanguage();
 
   return (
     <View style={styles.container}>
       <View style={styles.card}>
-        <Text style={styles.title}>Student App</Text>
-        <Text style={styles.subtitle}>This app is available only for student accounts.</Text>
+        <Text style={styles.title}>{t('studentOnlyTitle')}</Text>
+        <Text style={styles.subtitle}>{t('studentOnlySubtitle')}</Text>
         <TouchableOpacity style={styles.button} onPress={logout}>
-          <Text style={styles.buttonText}>Log out</Text>
+          <Text style={styles.buttonText}>{t('profileLogout')}</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -172,26 +187,28 @@ function validateEmail(email: string): boolean {
 
 function LoginScreen() {
   const { login, register } = useAuth();
+  const { t } = useLanguage();
   const [isRegistering, setIsRegistering] = React.useState(false);
   const [email, setEmail] = React.useState('');
   const [password, setPassword] = React.useState('');
-  const [fullName, setFullName] = React.useState('');
+  const [firstName, setFirstName] = React.useState('');
+  const [lastName, setLastName] = React.useState('');
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
 
-  const handleFullNameChange = (text: string) => {
-    if (isRegistering && text && !validateLatinOnly(text.replace(/ /g, ''))) {
-      setError('Full name can only contain Latin letters and spaces');
+  const handleNamePartChange = (setter: (value: string) => void) => (text: string) => {
+    if (isRegistering && text && !/^[a-zA-Z]+$/.test(text)) {
+      setError(t('errorNameLatinOnly'));
       return;
     }
     setError(null);
-    setFullName(text);
+    setter(text);
   };
 
   const handleEmailChange = (text: string) => {
     setEmail(text);
     if (isRegistering && text && !validateEmail(text)) {
-      setError('Please enter a valid email address (e.g., user@gmail.com)');
+      setError(t('errorValidEmail'));
     } else {
       setError(null);
     }
@@ -201,7 +218,7 @@ function LoginScreen() {
     try {
       setError(null);
       if (!email || !password) {
-        setError('Email and password are required');
+        setError(t('errorEmailPasswordRequired'));
         return;
       }
       setLoading(true);
@@ -218,28 +235,28 @@ function LoginScreen() {
       setError(null);
 
       // Validation
-      if (!password || !email || !fullName) {
-        setError('All fields are required');
+      if (!password || !email || !firstName || !lastName) {
+        setError(t('errorAllFieldsRequired'));
         return;
       }
 
-      if (!validateLatinOnly(fullName.replace(/ /g, ''))) {
-        setError('Full name can only contain Latin letters and spaces');
+      if (!/^[a-zA-Z]+$/.test(firstName) || !/^[a-zA-Z]+$/.test(lastName)) {
+        setError(t('errorNameLatinOnly'));
         return;
       }
 
       if (!validateEmail(email)) {
-        setError('Please enter a valid email address (e.g., user@gmail.com)');
+        setError(t('errorValidEmail'));
         return;
       }
 
       if (password.length < 6) {
-        setError('Password must be at least 6 characters');
+        setError(t('errorPasswordMinLength'));
         return;
       }
 
       setLoading(true);
-      await register(password, email, fullName);
+      await register(password, email, `${firstName.trim()} ${lastName.trim()}`);
 
       // Auto-login after successful registration
       await login(email, password);
@@ -255,20 +272,27 @@ function LoginScreen() {
       <View style={styles.card}>
         <Text style={styles.title}>Tech E-Learn</Text>
         <Text style={styles.subtitle}>
-          {isRegistering ? 'Create your account' : 'Login to your account'}
+          {isRegistering ? t('authCreateAccount') : t('authLoginAccount')}
         </Text>
 
         {isRegistering ? (
           <>
             <TextInput
-              placeholder="Full Name"
-              value={fullName}
-              onChangeText={handleFullNameChange}
+              placeholder={t('authFirstName')}
+              value={firstName}
+              onChangeText={handleNamePartChange(setFirstName)}
               style={styles.input}
               autoCapitalize="words"
             />
             <TextInput
-              placeholder="Email"
+              placeholder={t('authLastName')}
+              value={lastName}
+              onChangeText={handleNamePartChange(setLastName)}
+              style={styles.input}
+              autoCapitalize="words"
+            />
+            <TextInput
+              placeholder={t('authEmail')}
               value={email}
               onChangeText={handleEmailChange}
               style={styles.input}
@@ -278,7 +302,7 @@ function LoginScreen() {
           </>
         ) : (
           <TextInput
-            placeholder="Email"
+            placeholder={t('authEmail')}
             value={email}
             onChangeText={handleEmailChange}
             style={styles.input}
@@ -288,7 +312,7 @@ function LoginScreen() {
         )}
 
         <TextInput
-          placeholder="Password"
+          placeholder={t('authPassword')}
           value={password}
           onChangeText={setPassword}
           secureTextEntry
@@ -303,7 +327,9 @@ function LoginScreen() {
           disabled={loading}
         >
           <Text style={styles.buttonText}>
-            {loading ? (isRegistering ? 'Registering...' : 'Logging in...') : (isRegistering ? 'Register' : 'Login')}
+            {loading
+              ? (isRegistering ? t('authRegistering') : t('authLoggingIn'))
+              : (isRegistering ? t('authRegister') : t('authLogin'))}
           </Text>
         </TouchableOpacity>
 
@@ -313,17 +339,18 @@ function LoginScreen() {
             setIsRegistering(!isRegistering);
             setError(null);
             setEmail('');
-            setFullName('');
+            setFirstName('');
+            setLastName('');
           }}
         >
           <Text style={styles.switchButtonText}>
-            {isRegistering ? 'Already have an account? Login' : "Don't have an account? Register"}
+            {isRegistering ? t('authAlreadyHaveAccount') : t('authNoAccount')}
           </Text>
         </TouchableOpacity>
 
         {!isRegistering && (
           <View style={styles.hint}>
-            <Text style={styles.hintText}>Demo accounts:</Text>
+            <Text style={styles.hintText}>{t('authDemoAccounts')}</Text>
             <Text style={styles.hintText}>student1@techlearn.edu/student123</Text>
           </View>
         )}

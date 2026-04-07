@@ -46,11 +46,14 @@ export const CourseHeader: React.FC<CourseHeaderProps> = ({
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: theme.colors.surface,
-    padding: theme.spacing.lg,
-    borderRadius: theme.borderRadius.lg,
+    backgroundColor: 'transparent',
+    paddingHorizontal: 0,
+    paddingTop: theme.spacing.sm,
+    paddingBottom: theme.spacing.lg,
+    borderRadius: 0,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
     marginBottom: theme.spacing.lg,
-    ...theme.shadows.md,
   },
   backButton: {
     marginBottom: theme.spacing.md,
@@ -62,12 +65,12 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.h2.fontSize,
     fontWeight: '700',
     color: theme.colors.textPrimary,
-    marginBottom: theme.spacing.xs,
+    marginBottom: theme.spacing.sm,
   },
   teacher: {
     fontSize: theme.typography.body.fontSize,
     color: theme.colors.textSecondary,
-    marginBottom: theme.spacing.md,
+    marginBottom: theme.spacing.sm,
   },
   progressContainer: {
     marginTop: theme.spacing.md,

@@ -3,12 +3,33 @@ import { Lesson } from 'src/types/Module';
 import { logFail, logSuccess } from 'src/utils/actionLogger';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:4000';
+let accessToken: string | null = null;
+let refreshToken: string | null = null;
+let refreshInFlight: Promise<RefreshResponse | null> | null = null;
+let authFailureHandler: (() => void) | null = null;
+let authTokensListener: ((tokens: AuthTokens) => void) | null = null;
+
+type AuthTokens = {
+  accessToken: string | null;
+  refreshToken: string | null;
+};
+
+type RefreshResponse = {
+  accessToken?: string;
+  refreshToken?: string;
+  role?: 'student' | 'teacher';
+  userId?: number;
+  email?: string;
+  fullName?: string;
+};
 
 export type LoginResponse = {
   role: 'student' | 'teacher';
   userId?: number;
   email?: string;
   fullName?: string;
+  accessToken?: string;
+  refreshToken?: string;
 };
 
 export type CoursePayload = {
@@ -31,25 +52,111 @@ type JsonBody = Record<string, any> | undefined;
 type UploadResult = { url: string };
 
 export const getApiUrl = () => API_URL;
+export const setAuthTokens = (tokens: { accessToken: string | null; refreshToken?: string | null }) => {
+  accessToken = tokens.accessToken ?? null;
+  if (typeof tokens.refreshToken !== 'undefined') {
+    refreshToken = tokens.refreshToken ?? null;
+  }
+  authTokensListener?.({ accessToken, refreshToken });
+};
+
+export const clearAuthTokens = () => {
+  accessToken = null;
+  refreshToken = null;
+  authTokensListener?.({ accessToken, refreshToken });
+};
+
+export const setAuthFailureHandler = (handler: (() => void) | null) => {
+  authFailureHandler = handler;
+};
+
+export const setAuthTokensListener = (listener: ((tokens: AuthTokens) => void) | null) => {
+  authTokensListener = listener;
+};
+
+function isAuthPath(path: string) {
+  return path.startsWith('/auth/login') || path.startsWith('/auth/register') || path.startsWith('/auth/refresh');
+}
+
+async function fetchWithBody(path: string, options: RequestInit, body?: JsonBody) {
+  return fetch(`${API_URL}${path}`, {
+    ...options,
+    body: body ? JSON.stringify(body) : options.body,
+  });
+}
+
+async function requestRefresh() {
+  if (!refreshToken) {
+    return null;
+  }
+
+  if (!refreshInFlight) {
+    refreshInFlight = (async () => {
+      const res = await fetch(`${API_URL}/auth/refresh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken }),
+      });
+
+      if (!res.ok) {
+        clearAuthTokens();
+        authFailureHandler?.();
+        return null;
+      }
+
+      const data = (await res.json()) as RefreshResponse;
+      setAuthTokens({ accessToken: data.accessToken || null, refreshToken: data.refreshToken || null });
+      return data;
+    })().finally(() => {
+      refreshInFlight = null;
+    });
+  }
+
+  return refreshInFlight;
+}
+
+export async function refreshSession() {
+  return requestRefresh();
+}
 
 export async function apiJson<T>(path: string, options: RequestInit = {}, body?: JsonBody): Promise<T> {
   const method = (options.method || 'GET').toUpperCase();
   const action = `${method} ${path}`;
 
-  try {
+  const makeHeaders = () => {
     const headers = new Headers(options.headers || {});
     if (body && !headers.has('Content-Type')) {
       headers.set('Content-Type', 'application/json');
     }
+    if (accessToken && !headers.has('Authorization')) {
+      headers.set('Authorization', `Bearer ${accessToken}`);
+    }
+    return headers;
+  };
 
-    const response = await fetch(`${API_URL}${path}`, {
+  try {
+    let response = await fetchWithBody(path, {
       ...options,
-      headers,
-      body: body ? JSON.stringify(body) : options.body,
-    });
+      headers: makeHeaders(),
+    }, body);
+
+    let attemptedRefresh = false;
+    if (response.status === 401 && !isAuthPath(path) && refreshToken) {
+      attemptedRefresh = true;
+      const refreshData = await requestRefresh();
+      if (refreshData?.accessToken) {
+        response = await fetchWithBody(path, {
+          ...options,
+          headers: makeHeaders(),
+        }, body);
+      }
+    }
 
     if (!response.ok) {
       const message = await safeReadText(response);
+      if (response.status === 401 && !isAuthPath(path) && attemptedRefresh) {
+        authFailureHandler?.();
+      }
       logFail(action);
       throw new Error(message || `Request failed (${response.status})`);
     }
@@ -63,9 +170,20 @@ export async function apiJson<T>(path: string, options: RequestInit = {}, body?:
   }
 }
 
-export async function login(email: string, password: string) {
-  return apiJson<LoginResponse>('/auth/login', { method: 'POST' }, { email, password });
+export async function login(email: string, password: string, role?: 'student' | 'teacher') {
+  return apiJson<LoginResponse>('/auth/login', { method: 'POST' }, { email, password, role });
 }
+
+export async function register(password: string, email: string, fullName: string) {
+  return apiJson<{ message: string; userId?: number; role: 'student' | 'teacher' }>(
+    '/auth/register',
+    { method: 'POST' },
+    { password, email, fullName }
+  );
+}
+
+export const updateProfileFullName = (fullName: string) =>
+  apiJson<{ success: boolean; fullName: string }>('/auth/profile', { method: 'PATCH' }, { fullName });
 
 export const listCourses = () => apiJson<Course[]>('/courses');
 export const getCourses = listCourses; // Alias for student screens

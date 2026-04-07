@@ -46,10 +46,10 @@ export const removeCourse = async (id: string) => {
 export const addLesson = async (courseId: string | number, lesson: { title: string; content: string; attachment_url?: string | null }) => {
   try {
     const data = await apiCreateLesson(courseId, lesson);
-    console.log('✅ Lesson added:', data);
+    console.log('[Courses] Lesson added:', data);
     return data;
   } catch (err) {
-    console.error('❌ addLesson error:', err);
+    console.error('[Courses] addLesson error:', err);
     throw err;
   }
 };
@@ -58,7 +58,7 @@ export const updateLesson = async (id: string | number, patch: any) => {
   try {
     return apiUpdateLesson(id, patch);
   } catch (err) {
-    console.error('❌ updateLesson error:', err);
+    console.error('[Courses] updateLesson error:', err);
     throw err;
   }
 };
@@ -66,9 +66,9 @@ export const updateLesson = async (id: string | number, patch: any) => {
 export const deleteLesson = async (id: string | number) => {
   try {
     await apiDeleteLesson(id);
-    console.log('✅ Lesson deleted');
+    console.log('[Courses] Lesson deleted');
   } catch (err) {
-    console.error('❌ deleteLesson error:', err);
+    console.error('[Courses] deleteLesson error:', err);
     throw err;
   }
 };
