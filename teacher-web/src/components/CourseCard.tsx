@@ -41,7 +41,7 @@ export const CourseCard: React.FC<CourseCardProps> = ({
         {author && <Text style={styles.author}>{author}</Text>}
         
         {lessonsCount !== undefined && (
-          <Text style={styles.lessonsCount}>{lessonsCount} lessons</Text>
+          <Text style={styles.lessonsCount}>{lessonsCount} lekcií</Text>
         )}
 
         {progress > 0 && (

@@ -3,10 +3,8 @@ import {
   View,
   Text,
   StyleSheet,
-  FlatList,
   SafeAreaView,
   ScrollView,
-  Dimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
@@ -33,9 +31,6 @@ type TeacherColumn = {
   teacherName: string;
   courses: CourseColumnItem[];
 };
-
-const { width } = Dimensions.get('window');
-const columnSnapInterval = width * 0.85 + theme.spacing.lg;
 
 const toTitleCase = (value: string) =>
   value
@@ -279,24 +274,16 @@ export default function HomeScreen({ navigation }: any) {
                   <Text style={styles.coursesCount}>{section.data.length}</Text>
                 </View>
 
-                <FlatList
-                  data={teacherColumns}
-                  keyExtractor={(item) => item.id}
-                  renderItem={({ item }) => (
+                <View style={styles.coursesList}>
+                  {teacherColumns.map((item) => (
                     <CourseColumn
+                      key={item.id}
                       teacherName={item.teacherName}
                       courses={item.courses}
                       onCoursePress={handleCoursePress}
                     />
-                  )}
-                  horizontal={true}
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.coursesList}
-                  snapToInterval={columnSnapInterval}
-                  decelerationRate="fast"
-                  nestedScrollEnabled={true}
-                  scrollEnabled={true}
-                />
+                  ))}
+                </View>
               </View>
             );
           })}

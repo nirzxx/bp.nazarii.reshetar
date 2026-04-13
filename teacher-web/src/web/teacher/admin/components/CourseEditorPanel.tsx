@@ -27,7 +27,7 @@ const CourseEditorPanel: React.FC<CourseEditorPanelProps> = ({ course, lessons, 
   if (!course) {
     return (
       <View style={styles.placeholder}>
-        <Text style={styles.placeholderText}>Select a course to edit</Text>
+        <Text style={styles.placeholderText}>Vyberte kurz na úpravu</Text>
       </View>
     );
   }
@@ -50,7 +50,7 @@ const CourseEditorPanel: React.FC<CourseEditorPanelProps> = ({ course, lessons, 
       </View>
 
       <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Lessons</Text>
+        <Text style={styles.sectionTitle}>Lekcie</Text>
         <Pressable
           style={({ pressed }) => [
             styles.addBtn,
@@ -62,14 +62,14 @@ const CourseEditorPanel: React.FC<CourseEditorPanelProps> = ({ course, lessons, 
           onHoverOut={() => setIsAddButtonHovered(false)}
         >
           <Ionicons name="add" size={16} color={theme.colors.textSecondary} />
-          <Text style={styles.addBtnText}>Add lesson</Text>
+          <Text style={styles.addBtnText}>Pridať lekciu</Text>
         </Pressable>
       </View>
 
       {loadingLessons ? (
-        <Text style={styles.loading}>Loading lessons...</Text>
+        <Text style={styles.loading}>Načítavajú sa lekcie...</Text>
       ) : lessons.length === 0 ? (
-        <Text style={styles.empty}>No lessons yet.</Text>
+        <Text style={styles.empty}>Zatiaľ nie sú žiadne lekcie.</Text>
       ) : (
         <View style={styles.lessonsList}>
           {lessons.map((lesson, index) => (

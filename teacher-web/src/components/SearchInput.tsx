@@ -11,7 +11,7 @@ type SearchInputProps = {
 };
 
 export const SearchInput: React.FC<SearchInputProps> = ({
-  placeholder = 'Search courses, teachers, topics',
+  placeholder = 'Hľadajte kurzy, učiteľov, témy',
   value,
   onChangeText,
   onFilterPress,

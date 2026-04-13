@@ -3,9 +3,9 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { theme } from 'src/styles/theme';
 
 const navItems = [
-  { key: 'courses', label: 'Courses', screen: 'TeacherWebCourses' },
-  { key: 'quizzes', label: 'Quizzes', screen: 'TeacherWebQuizzes' },
-  { key: 'lessons', label: 'Lessons', screen: 'TeacherWebLessons' },
+  { key: 'courses', label: 'Kurzy', screen: 'TeacherWebCourses' },
+  { key: 'quizzes', label: 'Kvízy', screen: 'TeacherWebQuizzes' },
+  { key: 'lessons', label: 'Lekcie', screen: 'TeacherWebLessons' },
 ];
 
 type Props = {
@@ -16,7 +16,7 @@ type Props = {
 export const Sidebar: React.FC<Props> = ({ active, onNavigate }) => {
   return (
     <View style={styles.sidebar}>
-      <Text style={styles.brand}>Teacher Admin</Text>
+      <Text style={styles.brand}>Učiteľská administrácia</Text>
       {navItems.map(item => {
         const isActive = item.key === active;
         return (

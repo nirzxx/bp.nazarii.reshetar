@@ -22,10 +22,10 @@ const ModalForm: React.FC<ModalFormProps> = ({ visible, title, children, submitt
         <View style={styles.body}>{children}</View>
         <View style={styles.actions}>
           <Pressable style={[styles.button, styles.ghost]} onPress={onClose}>
-            <Text style={styles.ghostText}>Cancel</Text>
+            <Text style={styles.ghostText}>Zrušiť</Text>
           </Pressable>
           <Pressable style={[styles.button, submitting && styles.disabled]} onPress={onSubmit} disabled={submitting}>
-            <Text style={styles.buttonText}>{submitting ? 'Saving...' : submitLabel || 'Save'}</Text>
+            <Text style={styles.buttonText}>{submitting ? 'Ukladá sa...' : submitLabel || 'Uložiť'}</Text>
           </Pressable>
         </View>
       </View>

@@ -41,8 +41,8 @@ export default function QuizEditScreen({ route, navigation }: any) {
   const loadQuiz = React.useCallback(async () => {
     const data = await getQuiz(quizId);
     setQuiz(data);
-    // Don't show/edit title — fixed as "Quiz"
-    setTitle('Quiz');
+    // Don't show/edit title — fixed as "Kvíz"
+    setTitle('Kvíz');
   }, [quizId]);
 
   React.useEffect(() => {
@@ -73,8 +73,8 @@ export default function QuizEditScreen({ route, navigation }: any) {
   const handleSaveTitle = async () => {
     if (invalidQuestionNumbers.length > 0) {
       Alert.alert(
-        'Validation error',
-        `Each question must have at least one correct answer. Check question(s): ${invalidQuestionNumbers.join(', ')}`
+        'Chyba overenia',
+        `Každá otázka musí mať aspoň jednu správnu odpoveď. Skontrolujte otázku(y): ${invalidQuestionNumbers.join(', ')}`
       );
       return;
     }
@@ -83,15 +83,15 @@ export default function QuizEditScreen({ route, navigation }: any) {
       console.log('[QuizEdit] Save started', { quizId });
       setIsSaving(true);
       setSaveStatus('idle');
-      // Always persist the fixed title "Quiz"
-      await updateQuiz(quizId, 'Quiz');
+      // Always persist the fixed title "Kvíz"
+      await updateQuiz(quizId, 'Kvíz');
       setSaveStatus('saved');
       console.log('[QuizEdit] Save success', { quizId });
       
       if (Platform.OS === 'web') {
         // Skip alert on web
       } else {
-        Alert.alert('✓ Saved', 'Quiz title updated successfully');
+        Alert.alert('✓ Uložené', 'Názov kvízu bol úspešne aktualizovaný');
       }
       
       // Reset status after 2 seconds
@@ -99,7 +99,7 @@ export default function QuizEditScreen({ route, navigation }: any) {
     } catch (error) {
       setSaveStatus('error');
       console.error('[QuizEdit] Save failed', error);
-      Alert.alert('Error', 'Failed to save quiz title');
+      Alert.alert('Chyba', 'Nepodarilo sa uložiť názov kvízu');
       setTimeout(() => setSaveStatus('idle'), 2000);
     } finally {
       setIsSaving(false);
@@ -109,7 +109,7 @@ export default function QuizEditScreen({ route, navigation }: any) {
   const handleAddQuestion = async () => {
     const created = await addQuestion(quizId, '');
     if (!created?.id) {
-      Alert.alert('Error', `Failed to create question. API: ${getApiUrl()}`);
+      Alert.alert('Chyba', `Nepodarilo sa vytvoriť otázku. API: ${getApiUrl()}`);
       return;
     }
     await Promise.all([
@@ -133,15 +133,15 @@ export default function QuizEditScreen({ route, navigation }: any) {
 
   const handleDeleteQuestion = async (questionId: number) => {
     if (Platform.OS === 'web') {
-      if (window.confirm('Delete this question?')) {
+      if (window.confirm('Odstrániť túto otázku?')) {
         await removeQuestion(questionId);
         await loadQuiz();
       }
     } else {
-      Alert.alert('Confirm', 'Delete this question?', [
-        { text: 'Cancel', style: 'cancel' },
+      Alert.alert('Potvrdenie', 'Odstrániť túto otázku?', [
+        { text: 'Zrušiť', style: 'cancel' },
         {
-          text: 'Delete',
+          text: 'Odstrániť',
           style: 'destructive',
           onPress: async () => {
             await removeQuestion(questionId);
@@ -174,7 +174,7 @@ export default function QuizEditScreen({ route, navigation }: any) {
       q.answers.some(a => a.id === answerId)
     );
     if (currentQuestion && currentQuestion.answers.length <= 4) {
-      Alert.alert('Error', 'At least 4 answers per question');
+      Alert.alert('Chyba', 'Aspoň 4 odpovede na otázku');
       return;
     }
     await removeAnswer(answerId);
@@ -183,15 +183,15 @@ export default function QuizEditScreen({ route, navigation }: any) {
 
   const handleDeleteQuiz = async () => {
     if (Platform.OS === 'web') {
-      if (window.confirm('Delete this entire quiz?')) {
+      if (window.confirm('Odstrániť celý kvíz?')) {
         await deleteQuiz(quizId);
         navigation.goBack();
       }
     } else {
-      Alert.alert('Confirm', 'Delete this entire quiz?', [
-        { text: 'Cancel', style: 'cancel' },
+      Alert.alert('Potvrdenie', 'Odstrániť celý kvíz?', [
+        { text: 'Zrušiť', style: 'cancel' },
         {
-          text: 'Delete',
+          text: 'Odstrániť',
           style: 'destructive',
           onPress: async () => {
             await deleteQuiz(quizId);
@@ -218,7 +218,7 @@ export default function QuizEditScreen({ route, navigation }: any) {
 
   const getSaveButtonContent = () => {
     if (isSaving) return <ActivityIndicator size="small" color={theme.colors.text} />;
-    return <Text style={styles.primaryBtnText}>Save</Text>;
+    return <Text style={styles.primaryBtnText}>Uložiť</Text>;
   };
 
   const getSaveBgColor = () => theme.colors.primary;
@@ -227,7 +227,7 @@ export default function QuizEditScreen({ route, navigation }: any) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={theme.colors.primary} />
-        <Text style={styles.loadingText}>Loading quiz...</Text>
+        <Text style={styles.loadingText}>Načítava sa kvíz...</Text>
       </View>
     );
   }
@@ -237,14 +237,14 @@ export default function QuizEditScreen({ route, navigation }: any) {
       <View style={styles.topBar}>
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={18} color={theme.colors.primary} />
-          <Text style={styles.backText}>Back</Text>
+          <Text style={styles.backText}>Späť</Text>
         </TouchableOpacity>
         <TouchableOpacity
           onPress={handleSaveTitle}
           disabled={isSaving || invalidQuestionNumbers.length > 0}
           style={[styles.saveBtn, (isSaving || invalidQuestionNumbers.length > 0) && styles.saveBtnDisabled]}
         >
-          {isSaving ? <ActivityIndicator color={theme.colors.background} size="small" /> : <Text style={styles.saveBtnText}>Save</Text>}
+          {isSaving ? <ActivityIndicator color={theme.colors.background} size="small" /> : <Text style={styles.saveBtnText}>Uložiť</Text>}
         </TouchableOpacity>
       </View>
       <ScrollView 
@@ -255,8 +255,8 @@ export default function QuizEditScreen({ route, navigation }: any) {
       <View style={styles.pageHeader}>
         <View style={styles.pageHeaderTop}>
           <View style={styles.pageHeaderText}>
-            <Text style={styles.pageTitle}>Quiz</Text>
-            <Text style={styles.pageSubtitle}>Questions and answers without changing the quiz title.</Text>
+            <Text style={styles.pageTitle}>Kvíz</Text>
+            <Text style={styles.pageSubtitle}>Otázky a odpovede bez zmeny názvu kvízu.</Text>
           </View>
           <View style={styles.pageHeaderActions} />
         </View>
@@ -264,11 +264,11 @@ export default function QuizEditScreen({ route, navigation }: any) {
         <View style={styles.statsRow}>
           <View style={styles.statPill}>
             <Text style={styles.statValue}>{quiz.questions.length}</Text>
-            <Text style={styles.statLabel}>Questions</Text>
+            <Text style={styles.statLabel}>Otázky</Text>
           </View>
           <View style={styles.statPill}>
             <Text style={styles.statValue}>{quiz.questions.reduce((sum, q) => sum + (q.answers?.length || 0), 0)}</Text>
-            <Text style={styles.statLabel}>Answers</Text>
+            <Text style={styles.statLabel}>Odpovede</Text>
           </View>
         </View>
       </View>
@@ -276,12 +276,12 @@ export default function QuizEditScreen({ route, navigation }: any) {
       <View style={styles.sectionCard}>
         <View style={styles.sectionHeader}>
           <View>
-            <Text style={styles.sectionTitle}>Questions</Text>
-            <Text style={styles.sectionSubtitle}>Add, edit and mark correct answers</Text>
+            <Text style={styles.sectionTitle}>Otázky</Text>
+            <Text style={styles.sectionSubtitle}>Pridávajte, upravujte a označujte správne odpovede</Text>
           </View>
           <TouchableOpacity style={styles.addBtn} onPress={handleAddQuestion}>
             <Text style={styles.addBtnIcon}>＋</Text>
-            <Text style={styles.addBtnText}>Add Question</Text>
+            <Text style={styles.addBtnText}>Pridať otázku</Text>
           </TouchableOpacity>
         </View>
 
@@ -298,7 +298,7 @@ export default function QuizEditScreen({ route, navigation }: any) {
                 <View style={styles.questionBadge}>
                   <Text style={styles.questionBadgeText}>{qIdx + 1}</Text>
                 </View>
-                <Text style={styles.questionLabel}>Question {qIdx + 1}</Text>
+                <Text style={styles.questionLabel}>Otázka {qIdx + 1}</Text>
                 <TouchableOpacity 
                   onPress={() => handleDeleteQuestion(question.id)}
                   style={styles.deleteBtn}
@@ -311,13 +311,13 @@ export default function QuizEditScreen({ route, navigation }: any) {
                 style={styles.questionInput}
                 value={question.text}
                 onChangeText={(text) => handleUpdateQuestion(question.id, text)}
-                placeholder="Enter question text..."
+                placeholder="Zadajte text otázky..."
                 placeholderTextColor={theme.colors.textTertiary}
                 multiline
               />
 
               <View style={styles.answersSection}>
-                <Text style={styles.answersLabel}>Answer Options</Text>
+                <Text style={styles.answersLabel}>Možnosti odpovedí</Text>
                 {question.answers.map((answer, aIdx) => (
                   <View key={answer.id} style={styles.answerRow}>
                     <View style={styles.answerNumberBadge}>
@@ -327,7 +327,7 @@ export default function QuizEditScreen({ route, navigation }: any) {
                       style={styles.answerInput}
                       value={answer.text}
                       onChangeText={(text) => handleUpdateAnswer(answer, { text })}
-                      placeholder="Answer text..."
+                      placeholder="Text odpovede..."
                       placeholderTextColor={theme.colors.textTertiary}
                     />
                     <TouchableOpacity
@@ -353,8 +353,8 @@ export default function QuizEditScreen({ route, navigation }: any) {
           {quiz.questions.length === 0 && (
             <View style={styles.emptyState}>
               <Ionicons name="document-text-outline" size={44} color={theme.colors.textSecondary} style={styles.emptyIcon} />
-              <Text style={styles.emptyText}>No questions yet</Text>
-              <Text style={styles.emptySubtext}>Tap "Add Question" to create your first question</Text>
+              <Text style={styles.emptyText}>Zatiaľ nie sú žiadne otázky</Text>
+              <Text style={styles.emptySubtext}>Klepnutím na „Pridať otázku“ vytvoríte prvú otázku</Text>
             </View>
           )}
         </View>

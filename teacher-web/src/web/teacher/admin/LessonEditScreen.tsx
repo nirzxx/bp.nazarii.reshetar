@@ -173,7 +173,7 @@ export default function LessonEditScreen({ navigation, route }: Props) {
 
   const handleSave = async () => {
     if (!title.trim()) {
-      Alert.alert('Error', 'Please enter the lesson title');
+      Alert.alert('Chyba', 'Zadajte názov lekcie');
       return;
     }
 
@@ -182,7 +182,7 @@ export default function LessonEditScreen({ navigation, route }: Props) {
       const fileId = getGoogleDriveFileId(trimmedAttachmentUrl);
       const directPdf = isDirectPdfUrl(trimmedAttachmentUrl);
       if (!fileId && !directPdf) {
-        Alert.alert('Invalid PDF link', 'Please provide a Google Drive file link or a direct .pdf URL.');
+        Alert.alert('Neplatný odkaz na PDF', 'Zadajte odkaz na súbor v Google Drive alebo priamu URL na .pdf.');
         return;
       }
     }
@@ -203,7 +203,7 @@ export default function LessonEditScreen({ navigation, route }: Props) {
       console.log('[LessonEdit] Save success', { lessonId: lesson?.id });
       navigation.goBack();
     } catch (err) {
-      Alert.alert('Error', 'Failed to save lesson');
+      Alert.alert('Chyba', 'Nepodarilo sa uložiť lekciu');
       console.error('[LessonEdit] Save failed', err);
       console.error('Lesson save error:', err);
     } finally {
@@ -213,7 +213,7 @@ export default function LessonEditScreen({ navigation, route }: Props) {
 
   const handleOpenQuiz = async () => {
     if (!lesson?.id) {
-      Alert.alert('Info', 'Save the lesson first, then open quiz editor.');
+      Alert.alert('Informácia', 'Najprv uložte lekciu, potom otvorte editor kvízu.');
       return;
     }
 
@@ -222,7 +222,7 @@ export default function LessonEditScreen({ navigation, route }: Props) {
       return;
     }
 
-    Alert.alert('Info', 'Quiz action is not available.');
+    Alert.alert('Informácia', 'Akcia s kvízom nie je dostupná.');
   };
 
   return (
@@ -230,53 +230,53 @@ export default function LessonEditScreen({ navigation, route }: Props) {
       <View style={styles.topBar}>
         <Pressable onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={18} color={theme.colors.primary} />
-          <Text style={styles.backText}>Back</Text>
+          <Text style={styles.backText}>Späť</Text>
         </Pressable>
         <Pressable
           onPress={handleSave}
           disabled={submitting}
           style={[styles.saveBtn, submitting && styles.saveBtnDisabled]}
         >
-          {submitting ? <ActivityIndicator color={theme.colors.background} size="small" /> : <Text style={styles.saveBtnText}>Save</Text>}
+          {submitting ? <ActivityIndicator color={theme.colors.background} size="small" /> : <Text style={styles.saveBtnText}>Uložiť</Text>}
         </Pressable>
       </View>
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
-        <Text style={styles.label}>Lesson Title</Text>
+        <Text style={styles.label}>Názov lekcie</Text>
         <TextInput
           value={title}
           onChangeText={setTitle}
-          placeholder="Enter lesson title"
+          placeholder="Zadajte názov lekcie"
           placeholderTextColor={theme.colors.textTertiary}
           style={styles.titleInput}
         />
 
-        <Text style={styles.label}>PDF Link (optional)</Text>
+        <Text style={styles.label}>Odkaz na PDF (voliteľný)</Text>
         <TextInput
           value={attachmentUrl}
           onChangeText={setAttachmentUrl}
-          placeholder="Google Drive link or https://example.com/file.pdf"
+          placeholder="Odkaz z Google Drive alebo https://example.com/file.pdf"
           placeholderTextColor={theme.colors.textTertiary}
           style={styles.urlInput}
           autoCapitalize="none"
           autoCorrect={false}
         />
-        <Text style={styles.helperText}>Students will open this file in read-only mode from the lesson screen.</Text>
+        <Text style={styles.helperText}>Študenti otvoria tento súbor v režime len na čítanie na obrazovke lekcie.</Text>
 
         <View style={styles.blocksHeader}>
-          <Text style={styles.sectionTitle}>Lesson Content</Text>
+          <Text style={styles.sectionTitle}>Obsah lekcie</Text>
           <View style={styles.addButtons}>
             <Pressable style={[styles.addBtn, { marginRight: theme.spacing.md }]} onPress={addTextBlock}>
               <Text style={styles.addBtnText}>Text</Text>
             </Pressable>
             <Pressable style={[styles.addBtn, { marginRight: theme.spacing.md }]} onPress={addImageBlock}>
-              <Text style={styles.addBtnText}>Image</Text>
+              <Text style={styles.addBtnText}>Obrázok</Text>
             </Pressable>
             <Pressable style={[styles.addBtn, { marginRight: theme.spacing.md }]} onPress={addCodeBlock}>
-              <Text style={styles.addBtnText}>Code</Text>
+              <Text style={styles.addBtnText}>Kód</Text>
             </Pressable>
             <Pressable style={styles.addBtn} onPress={handleOpenQuiz}>
-              <Text style={styles.addBtnText}>Quiz</Text>
+              <Text style={styles.addBtnText}>Kvíz</Text>
             </Pressable>
           </View>
         </View>
@@ -284,8 +284,8 @@ export default function LessonEditScreen({ navigation, route }: Props) {
         {blocks.length === 0 && (
           <View style={styles.emptyState}>
             <Ionicons name="document-text-outline" size={44} color={theme.colors.textSecondary} style={styles.emptyIcon} />
-            <Text style={styles.emptyText}>No content blocks</Text>
-            <Text style={styles.emptySubtext}>Add text blocks or images</Text>
+            <Text style={styles.emptyText}>Žiadne bloky obsahu</Text>
+            <Text style={styles.emptySubtext}>Pridajte textové bloky alebo obrázky</Text>
           </View>
         )}
 
@@ -293,7 +293,7 @@ export default function LessonEditScreen({ navigation, route }: Props) {
           <View key={block.id} style={styles.block}>
             <View style={styles.blockHeader}>
               <Text style={styles.blockType}>
-                {block.type === 'text' ? 'Text' : block.type === 'image' ? 'Image' : 'Code'}
+                {block.type === 'text' ? 'Text' : block.type === 'image' ? 'Obrázok' : 'Kód'}
               </Text>
               <View style={styles.blockActions}>
                 {index > 0 && (
@@ -316,7 +316,7 @@ export default function LessonEditScreen({ navigation, route }: Props) {
               <TextInput
                 value={block.content || ''}
                 onChangeText={(text) => updateBlock(block.id, { content: text })}
-                placeholder="Enter text..."
+                placeholder="Zadajte text..."
                 placeholderTextColor={theme.colors.textTertiary}
                 style={styles.textInput}
                 multiline
@@ -326,7 +326,7 @@ export default function LessonEditScreen({ navigation, route }: Props) {
                 <TextInput
                   value={block.url || ''}
                   onChangeText={(text) => updateBlock(block.id, { url: normalizeImageUrl(text) })}
-                  placeholder="Image URL (http://localhost:4000/uploads/...)"
+                  placeholder="URL obrázka (http://localhost:4000/uploads/...)"
                   placeholderTextColor={theme.colors.textTertiary}
                   style={styles.urlInput}
                 />
@@ -340,7 +340,7 @@ export default function LessonEditScreen({ navigation, route }: Props) {
               </View>
             ) : (
               <View>
-                <Text style={styles.label}>Language</Text>
+                <Text style={styles.label}>Jazyk</Text>
                 <View style={styles.pickerContainer}>
                   {LANGUAGE_OPTIONS.map((lang) => (
                     <Pressable
@@ -360,11 +360,11 @@ export default function LessonEditScreen({ navigation, route }: Props) {
                     </Pressable>
                   ))}
                 </View>
-                <Text style={styles.label}>Code</Text>
+                <Text style={styles.label}>Kód</Text>
                 <TextInput
                   value={block.code || ''}
                   onChangeText={(text) => updateBlock(block.id, { code: text })}
-                  placeholder="Paste code here..."
+                  placeholder="Vložte sem kód..."
                   placeholderTextColor={theme.colors.textTertiary}
                   style={[styles.textInput, { fontFamily: 'monospace' }]}
                   multiline

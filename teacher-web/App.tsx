@@ -30,7 +30,7 @@ function AppNavigator() {
     return (
       <View style={styles.container}>
         <View style={styles.card}>
-          <Text style={styles.subtitle}>Restoring session...</Text>
+          <Text style={styles.subtitle}>Obnovuje sa relácia...</Text>
         </View>
       </View>
     );
@@ -44,7 +44,7 @@ function AppNavigator() {
           component={LoginScreen}
           initialParams={
             role !== 'teacher'
-              ? { accessDeniedMessage: 'Access denied. Please log in with a teacher account.' }
+              ? { accessDeniedMessage: 'Prístup zamietnutý. Prihláste sa učiteľským účtom.' }
               : undefined
           }
           options={{ headerShown: false }}
@@ -52,9 +52,9 @@ function AppNavigator() {
       ) : (
         <>
           <Stack.Screen name="TeacherAdmin" component={TeacherAdminScreen} options={{ headerShown: false }} />
-          <Stack.Screen name="TeacherProfileSettings" component={TeacherProfileSettingsScreen} options={{ title: 'Profile settings' }} />
-          <Stack.Screen name="EditLesson" component={LessonEditScreen} options={{ title: 'Edit lesson' }} />
-          <Stack.Screen name="EditQuiz" component={TeacherQuizEditScreen} options={{ title: 'Edit quiz' }} />
+          <Stack.Screen name="TeacherProfileSettings" component={TeacherProfileSettingsScreen} options={{ title: 'Nastavenia profilu' }} />
+          <Stack.Screen name="EditLesson" component={LessonEditScreen} options={{ title: 'Upraviť lekciu' }} />
+          <Stack.Screen name="EditQuiz" component={TeacherQuizEditScreen} options={{ title: 'Upraviť kvíz' }} />
         </>
       )}
     </Stack.Navigator>
@@ -82,13 +82,13 @@ function LoginScreen({ route }: any) {
     try {
       setError(null);
       if (!email || !password) {
-        setError('Please enter email and password');
+        setError('Zadajte e-mail a heslo');
         return;
       }
       setLoading(true);
       await login(email, password);
     } catch (e: any) {
-      setError(e.message || 'Login failed');
+      setError(e.message || 'Prihlásenie zlyhalo');
     } finally {
       setLoading(false);
     }
@@ -99,7 +99,7 @@ function LoginScreen({ route }: any) {
       setError(null);
 
       if (!fullName || !password || !email || !registrationCode) {
-        setError('All fields are required');
+        setError('Všetky polia sú povinné');
         return;
       }
 
@@ -107,7 +107,7 @@ function LoginScreen({ route }: any) {
       await register(fullName, password, email, registrationCode);
       await login(email, password);
     } catch (e: any) {
-      setError(e.message || 'Registration failed');
+      setError(e.message || 'Registrácia zlyhala');
     } finally {
       setLoading(false);
     }
@@ -117,21 +117,21 @@ function LoginScreen({ route }: any) {
     <View style={styles.container}>
       <View style={styles.card}>
         <Text style={styles.title}>Tech E-Learn</Text>
-        <Text style={styles.subtitle}>{isRegistering ? 'Teacher registration' : 'Teacher web login'}</Text>
+        <Text style={styles.subtitle}>{isRegistering ? 'Registrácia učiteľa' : 'Prihlásenie do učiteľskej webovej aplikácie'}</Text>
 
 
 
         {isRegistering && (
           <>
             <TextInput
-              placeholder="Full Name"
+              placeholder="Celé meno"
               value={fullName}
               onChangeText={setFullName}
               style={styles.input}
               autoCapitalize="words"
             />
             <TextInput
-              placeholder="Email"
+              placeholder="E-mail"
               value={email}
               onChangeText={setEmail}
               style={styles.input}
@@ -139,7 +139,7 @@ function LoginScreen({ route }: any) {
               keyboardType="email-address"
             />
             <TextInput
-              placeholder="Teacher registration code"
+              placeholder="Registračný kód učiteľa"
               value={registrationCode}
               onChangeText={setRegistrationCode}
               style={styles.input}
@@ -150,7 +150,7 @@ function LoginScreen({ route }: any) {
 
         {!isRegistering && (
           <TextInput
-            placeholder="Email"
+            placeholder="E-mail"
             value={email}
             onChangeText={setEmail}
             style={styles.input}
@@ -159,7 +159,7 @@ function LoginScreen({ route }: any) {
           />
         )}
         <TextInput
-          placeholder="Password"
+          placeholder="Heslo"
           value={password}
           onChangeText={setPassword}
           secureTextEntry
@@ -174,7 +174,7 @@ function LoginScreen({ route }: any) {
           disabled={loading}
         >
           <Text style={styles.buttonText}>
-            {loading ? (isRegistering ? 'Registering...' : 'Logging in...') : (isRegistering ? 'Register' : 'Login')}
+            {loading ? (isRegistering ? 'Registruje sa...' : 'Prihlasuje sa...') : (isRegistering ? 'Registrovať' : 'Prihlásiť sa')}
           </Text>
         </TouchableOpacity>
 
@@ -187,12 +187,12 @@ function LoginScreen({ route }: any) {
           disabled={loading}
         >
           <Text style={styles.switchButtonText}>
-            {isRegistering ? 'Already have an account? Login' : 'Need teacher account? Register with code'}
+            {isRegistering ? 'Už máte účet? Prihláste sa' : 'Potrebujete učiteľský účet? Zaregistrujte sa pomocou kódu'}
           </Text>
         </TouchableOpacity>
 
         <View style={styles.hint}>
-          <Text style={styles.hintText}>Demo account: teacher1/teacher123</Text>
+          <Text style={styles.hintText}>Demo účet: teacher1/teacher123</Text>
         </View>
       </View>
     </View>

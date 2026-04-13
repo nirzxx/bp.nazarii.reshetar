@@ -33,20 +33,20 @@ export default function TeacherCoursesManageScreen({ navigation }: any) {
         ListHeaderComponent={(
           <View style={styles.headerCard}>
             <View style={styles.headerText}>
-              <Text style={styles.title}>Courses</Text>
-              <Text style={styles.subtitle}>Create and organize learning content</Text>
+              <Text style={styles.title}>Kurzy</Text>
+              <Text style={styles.subtitle}>Vytvárajte a organizujte vzdelávací obsah</Text>
             </View>
             <TouchableOpacity style={styles.addButton} onPress={() => navigation.navigate('EditCourse')}>
               <Text style={styles.addButtonIcon}>+</Text>
-              <Text style={styles.addButtonText}>New Course</Text>
+              <Text style={styles.addButtonText}>Nový kurz</Text>
             </TouchableOpacity>
           </View>
         )}
         ListEmptyComponent={(
           <View style={styles.emptyState}>
             <Ionicons name="library-outline" size={34} color={theme.colors.textSecondary} style={styles.emptyIcon} />
-            <Text style={styles.emptyTitle}>No courses</Text>
-            <Text style={styles.emptySubtitle}>Create your first course to get started</Text>
+            <Text style={styles.emptyTitle}>Žiadne kurzy</Text>
+            <Text style={styles.emptySubtitle}>Vytvorte prvý kurz a začnite</Text>
           </View>
         )}
       />

@@ -32,7 +32,7 @@ const MaisHeader: React.FC<{
       <View style={styles.headerTopRow}>
         <View style={styles.headerTopLeft}>
           <View style={styles.headerStatusDot} />
-          <Text style={styles.headerTopText}>logged in as:</Text>
+          <Text style={styles.headerTopText}>prihlásený ako:</Text>
           <Text style={styles.headerTopUser}>{displayName || 'teacher'}</Text>
         </View>
         <View style={styles.headerTopRight}>
@@ -40,10 +40,10 @@ const MaisHeader: React.FC<{
             <Text style={styles.headerTopBrand}>TECHNICAL UNIVERSITY OF KOŠICE</Text>
           </View>
           <Pressable style={styles.headerSettingsButton} onPress={onOpenSettings}>
-            <Text style={styles.headerSettingsText}>Settings</Text>
+            <Text style={styles.headerSettingsText}>Nastavenia</Text>
           </Pressable>
           <Pressable style={styles.headerLogoutButton} onPress={onLogout}>
-            <Text style={styles.headerLogoutText}>Log Out</Text>
+            <Text style={styles.headerLogoutText}>Odhlásiť sa</Text>
           </Pressable>
         </View>
       </View>
@@ -52,7 +52,7 @@ const MaisHeader: React.FC<{
         <View style={styles.headerLogoBadge}>
           <Text style={styles.headerLogoText}>TUKE</Text>
         </View>
-        <Text style={styles.headerTitleText}>Learning Portal</Text>
+        <Text style={styles.headerTitleText}>Vzdelávací portál</Text>
       </View>
 
       <View style={styles.headerAccentRow} />
@@ -135,7 +135,7 @@ const TeacherAdminScreen: React.FC<any> = (props) => {
     if (Platform.OS === 'web' && typeof window !== 'undefined') {
       return window.confirm(message);
     }
-    Alert.alert('Confirm', message, [{ text: 'OK' }]);
+    Alert.alert('Potvrdenie', message, [{ text: 'OK' }]);
     return true;
   };
 
@@ -268,7 +268,7 @@ const TeacherAdminScreen: React.FC<any> = (props) => {
   const handleSaveCourse = async () => {
     if (!courseDraft.title.trim()) return;
     if (!editingCourseId && !courseDraft.password?.trim()) {
-      alert('Please set a course password');
+      alert('Nastavte heslo kurzu');
       return;
     }
     setCourseSubmitting(true);
@@ -307,7 +307,7 @@ const TeacherAdminScreen: React.FC<any> = (props) => {
   const handleDeleteCourse = async () => {
     if (!selectedCourse) return;
     const courseId = selectedCourse.id;
-    if (!confirm('Delete this course?')) return;
+    if (!confirm('Odstrániť tento kurz?')) return;
     await apiJson(`/courses/${courseId}`, { method: 'DELETE' });
     setSelectedCourse(null);
     setLessons([]);
@@ -411,7 +411,7 @@ const TeacherAdminScreen: React.FC<any> = (props) => {
   };
 
   const handleDeleteLesson = async (lesson: LessonItemData) => {
-    if (!confirm('Delete this lesson?')) return;
+    if (!confirm('Odstrániť túto lekciu?')) return;
     await apiJson(`/lessons/${lesson.id}`, { method: 'DELETE' });
     setLessons(prev => prev.filter(l => l.id !== lesson.id));
     setQuizzesByLesson(prev => {
@@ -471,7 +471,7 @@ const TeacherAdminScreen: React.FC<any> = (props) => {
   };
 
   const handleDeleteQuiz = async (quiz: Quiz, lesson: LessonItemData) => {
-    if (!confirm('Delete this quiz?')) return;
+    if (!confirm('Odstrániť tento kvíz?')) return;
     await apiJson(`/quizzes/${quiz.id}`, { method: 'DELETE' });
     setQuizzesByLesson(prev => ({ ...prev, [lesson.id]: (prev[lesson.id] || []).filter(q => q.id !== quiz.id) }));
   };
@@ -492,29 +492,29 @@ const TeacherAdminScreen: React.FC<any> = (props) => {
 
   const handleSaveSettings = async () => {
     if (!userId) {
-      Alert.alert('Помилка', 'Користувач недоступний');
+      Alert.alert('Chyba', 'Používateľ nie je dostupný');
       return;
     }
     const hasPasswordInput = Boolean(currentPassword || newPassword || confirmPassword);
 
     if (!hasPasswordInput) {
-      Alert.alert('Інфо', 'Немає змін для збереження');
+      Alert.alert('Informácia', 'Nie sú žiadne zmeny na uloženie');
       return;
     }
 
     if (hasPasswordInput) {
       if (!currentPassword || !newPassword || !confirmPassword) {
-        Alert.alert('Перевірка', 'Будь ласка, заповніть усі поля пароля');
+        Alert.alert('Overenie', 'Vyplňte všetky polia hesla');
         return;
       }
 
       if (newPassword.length < 6) {
-        Alert.alert('Перевірка', 'Новий пароль має містити щонайменше 6 символів');
+        Alert.alert('Overenie', 'Nové heslo musí mať aspoň 6 znakov');
         return;
       }
 
       if (newPassword !== confirmPassword) {
-        Alert.alert('Перевірка', 'Нові паролі не збігаються');
+        Alert.alert('Overenie', 'Nové heslá sa nezhodujú');
         return;
       }
     }
@@ -528,10 +528,10 @@ const TeacherAdminScreen: React.FC<any> = (props) => {
         { userId, currentPassword, newPassword }
       );
 
-      Alert.alert('Успіх', 'Налаштування профілю успішно оновлено');
+      Alert.alert('Úspech', 'Nastavenia profilu boli úspešne aktualizované');
       handleCloseSettings();
     } catch (error: any) {
-      Alert.alert('Помилка', error?.message || 'Не вдалося зберегти налаштування');
+      Alert.alert('Chyba', error?.message || 'Nepodarilo sa uložiť nastavenia');
     } finally {
       setSettingsSubmitting(false);
     }
@@ -562,33 +562,33 @@ const TeacherAdminScreen: React.FC<any> = (props) => {
       {showStatistics ? (
         <View style={styles.statisticsWrap}>
           <View style={styles.statsHeaderRow}>
-            <Text style={styles.statsHeaderTitle}>Teacher Statistics</Text>
-            <Text style={styles.statsHeaderHint}>Updated: {loadingStats ? '…' : updatedAtLabel}</Text>
+            <Text style={styles.statsHeaderTitle}>Štatistiky učiteľa</Text>
+            <Text style={styles.statsHeaderHint}>Aktualizované: {loadingStats ? '…' : updatedAtLabel}</Text>
           </View>
 
           <View style={styles.statsGrid}>
             <View style={styles.statsCard}>
-              <Text style={styles.statsLabel}>My courses</Text>
+              <Text style={styles.statsLabel}>Moje kurzy</Text>
               <Text style={styles.statsValue}>{loadingStats ? '…' : stats.coursesCount}</Text>
             </View>
 
             <View style={styles.statsCard}>
-              <Text style={styles.statsLabel}>Users on my courses</Text>
+              <Text style={styles.statsLabel}>Používatelia v mojich kurzoch</Text>
               <Text style={styles.statsValue}>{loadingStats ? '…' : stats.studentsCount}</Text>
             </View>
 
             <View style={styles.statsCard}>
-              <Text style={styles.statsLabel}>Total enrollments</Text>
+              <Text style={styles.statsLabel}>Celkové zápisy</Text>
               <Text style={styles.statsValue}>{loadingStats ? '…' : stats.enrollmentsCount}</Text>
             </View>
           </View>
 
           <View style={styles.studentsSection}>
-            <Text style={styles.studentsTitle}>Students list</Text>
+            <Text style={styles.studentsTitle}>Zoznam študentov</Text>
             {loadingStudents ? (
-              <Text style={styles.studentsHint}>Loading students…</Text>
+              <Text style={styles.studentsHint}>Načítavajú sa študenti…</Text>
             ) : students.length === 0 ? (
-              <Text style={styles.studentsHint}>No enrolled students yet.</Text>
+              <Text style={styles.studentsHint}>Zatiaľ nie sú prihlásení žiadni študenti.</Text>
             ) : (
               <View style={styles.studentsList}>
                 {students.map((student, index) => (
@@ -597,8 +597,8 @@ const TeacherAdminScreen: React.FC<any> = (props) => {
                     <View style={styles.studentsListContent}>
                       <Text style={styles.studentName}>{student.full_name}</Text>
                       <Text style={styles.studentMeta}>{student.email || '—'}</Text>
-                      <Text style={styles.studentCourses}>Courses: {student.courses.join(', ')}</Text>
-                      <Text style={styles.studentMeta}>Courses count: {student.courses_count} · Enrollments: {student.enrollments_count}</Text>
+                      <Text style={styles.studentCourses}>Kurzy: {student.courses.join(', ')}</Text>
+                      <Text style={styles.studentMeta}>Počet kurzov: {student.courses_count} · Zápisy: {student.enrollments_count}</Text>
                     </View>
                   </View>
                 ))}
@@ -666,36 +666,36 @@ const TeacherAdminScreen: React.FC<any> = (props) => {
 
       <ModalForm
         visible={courseModalVisible}
-        title={editingCourseId ? 'Edit Course' : 'Create Course'}
+        title={editingCourseId ? 'Upraviť kurz' : 'Vytvoriť kurz'}
         submitting={courseSubmitting}
         onClose={() => setCourseModalVisible(false)}
         onSubmit={handleSaveCourse}
       >
-        <Text style={styles.label}>Title</Text>
+        <Text style={styles.label}>Názov</Text>
         <TextInput
           editable
           value={courseDraft.title}
           onChangeText={(text) => setCourseDraft(prev => ({ ...prev, title: text }))}
-          placeholder="Course title"
+          placeholder="Názov kurzu"
           placeholderTextColor={theme.colors.textTertiary}
           style={styles.input}
         />
-        <Text style={styles.label}>Description</Text>
+        <Text style={styles.label}>Popis</Text>
         <TextInput
           editable
           value={courseDraft.description}
           onChangeText={(text) => setCourseDraft(prev => ({ ...prev, description: text }))}
-          placeholder="Description"
+          placeholder="Popis"
           placeholderTextColor={theme.colors.textTertiary}
           style={[styles.input, styles.multiline]}
           multiline
         />
-        <Text style={styles.label}>Password {editingCourseId ? '(optional)' : '(required)'}</Text>
+        <Text style={styles.label}>Heslo {editingCourseId ? '(voliteľné)' : '(povinné)'}</Text>
         <TextInput
           editable
           value={courseDraft.password}
           onChangeText={(text) => setCourseDraft(prev => ({ ...prev, password: text }))}
-          placeholder="Course password"
+          placeholder="Heslo kurzu"
           placeholderTextColor={theme.colors.textTertiary}
           style={styles.input}
           secureTextEntry={false}
@@ -704,17 +704,17 @@ const TeacherAdminScreen: React.FC<any> = (props) => {
 
       <ModalForm
         visible={lessonModalVisible}
-        title={editingLesson ? 'Edit Lesson' : 'Add Lesson'}
+        title={editingLesson ? 'Upraviť lekciu' : 'Pridať lekciu'}
         submitting={lessonSubmitting}
         onClose={() => { setLessonModalVisible(false); setEditingLesson(null); }}
         onSubmit={handleSaveLesson}
       >
-        <Text style={styles.label}>Lesson title</Text>
+        <Text style={styles.label}>Názov lekcie</Text>
         <TextInput
           editable
           value={lessonDraft.title}
           onChangeText={(text) => setLessonDraft({ title: text })}
-          placeholder="Lesson title"
+          placeholder="Názov lekcie"
           placeholderTextColor={theme.colors.textTertiary}
           style={styles.input}
         />
@@ -722,17 +722,17 @@ const TeacherAdminScreen: React.FC<any> = (props) => {
 
       <ModalForm
         visible={quizModalVisible}
-        title={editingQuiz ? 'Edit Quiz' : 'Add Quiz'}
+        title={editingQuiz ? 'Upraviť kvíz' : 'Pridať kvíz'}
         submitting={quizSubmitting}
         onClose={() => { setQuizModalVisible(false); setEditingQuiz(null); setTargetLesson(null); }}
         onSubmit={handleSaveQuiz}
       >
-        <Text style={styles.label}>Quiz title</Text>
+        <Text style={styles.label}>Názov kvízu</Text>
         <TextInput
           editable
           value={quizDraft.title}
           onChangeText={(text) => setQuizDraft({ title: text })}
-          placeholder="Quiz title"
+          placeholder="Názov kvízu"
           placeholderTextColor={theme.colors.textTertiary}
           style={styles.input}
         />
@@ -744,30 +744,29 @@ const TeacherAdminScreen: React.FC<any> = (props) => {
           <View style={styles.settingsDialog}>
             <View style={styles.settingsHeaderRow}>
               <View style={styles.settingsHeaderTextWrap}>
-                <Text style={styles.settingsTitle}>Налаштування профілю</Text>
-                <Text style={styles.settingsSubtitle}>Керуйте акаунтом і безпекою, не покидаючи цю сторінку</Text>
+                <Text style={styles.settingsTitle}>Nastavenia profilu</Text>
+                <Text style={styles.settingsSubtitle}>Spravujte účet a bezpečnosť bez opustenia tejto stránky</Text>
               </View>
-              <Pressable style={styles.settingsCloseButton} onPress={() => handleCloseSettings()}><Text style={styles.settingsCloseText}>Закрити</Text></Pressable>
+              <Pressable style={styles.settingsCloseButton} onPress={() => handleCloseSettings()}><Text style={styles.settingsCloseText}>Zavrieť</Text></Pressable>
             </View>
 
             <View style={styles.settingsSectionsRow}>
               <View style={styles.settingsSection}>
-                <Text style={[styles.settingsSectionTitle, styles.settingsCompactLabel]}>Профіль</Text>
-                <Text style={[styles.settingsSectionHint, styles.settingsCompactLabel]}>Ідентифікатор облікового запису привʼязаний до email</Text>
-                <Text style={[styles.label, styles.settingsCompactLabel]}>Email</Text>
+                <Text style={[styles.settingsSectionTitle, styles.settingsCompactLabel]}>Profil</Text>
+                <Text style={[styles.settingsSectionHint, styles.settingsCompactLabel]}>Identifikátor účtu je viazaný na e-mail</Text>
+                <Text style={[styles.label, styles.settingsCompactLabel]}>E-mail</Text>
                 <TextInput
                   editable={false}
                   value={email || ''}
-                  placeholder="Email"
+                  placeholder="E-mail"
                   placeholderTextColor={theme.colors.textTertiary}
                   style={[styles.input, styles.settingsCompactField, styles.settingsSoftBorder]}
                 />
               </View>
 
               <View style={styles.settingsSection}>
-                <Text style={[styles.settingsSectionTitle, styles.settingsCompactLabel]}>Безпека</Text>
-                <Text style={[styles.settingsSectionHint, styles.settingsCompactLabel]}>Оновіть пароль</Text>
-                <Text style={[styles.label, styles.settingsCompactLabel]}>Поточний пароль</Text>
+                <Text style={[styles.settingsSectionTitle, styles.settingsCompactLabel]}>Bezpečnosť</Text>
+                <Text style={[styles.settingsSectionHint, styles.settingsCompactLabel]}>Aktualizujte heslo</Text>
                 <TextInput
                   editable
                   value={currentPassword}
@@ -777,11 +776,10 @@ const TeacherAdminScreen: React.FC<any> = (props) => {
                   textContentType="none"
                   importantForAutofill="no"
                   autoCorrect={false}
-                  placeholder="Поточний пароль"
+                  placeholder="Aktuálne heslo"
                   placeholderTextColor={theme.colors.textTertiary}
                   style={[styles.input, styles.settingsCompactField, styles.settingsSoftBorder]}
                 />
-                <Text style={[styles.label, styles.settingsCompactLabel]}>Новий пароль</Text>
                 <TextInput
                   editable
                   value={newPassword}
@@ -791,11 +789,10 @@ const TeacherAdminScreen: React.FC<any> = (props) => {
                   textContentType="newPassword"
                   importantForAutofill="no"
                   autoCorrect={false}
-                  placeholder="Новий пароль"
+                  placeholder="Nové heslo"
                   placeholderTextColor={theme.colors.textTertiary}
                   style={[styles.input, styles.settingsCompactField, styles.settingsSoftBorder]}
                 />
-                <Text style={[styles.label, styles.settingsCompactLabel]}>Підтвердьте новий пароль</Text>
                 <TextInput
                   editable
                   value={confirmPassword}
@@ -805,7 +802,7 @@ const TeacherAdminScreen: React.FC<any> = (props) => {
                   textContentType="newPassword"
                   importantForAutofill="no"
                   autoCorrect={false}
-                  placeholder="Підтвердьте новий пароль"
+                  placeholder="Potvrďte nové heslo"
                   placeholderTextColor={theme.colors.textTertiary}
                   style={[styles.input, styles.settingsCompactField, styles.settingsSoftBorder]}
                 />
@@ -814,7 +811,7 @@ const TeacherAdminScreen: React.FC<any> = (props) => {
                   onPress={handleSaveSettings}
                   disabled={settingsSubmitting}
                 >
-                  <Text style={styles.settingsSaveText}>{settingsSubmitting ? 'Збереження...' : 'Зберегти зміни'}</Text>
+                  <Text style={styles.settingsSaveText}>{settingsSubmitting ? 'Ukladá sa...' : 'Uložiť zmeny'}</Text>
                 </Pressable>
               </View>
             </View>
@@ -1187,6 +1184,7 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 340,
     alignSelf: 'center',
+    marginTop: theme.spacing.xs,
   },
   settingsCompactLabel: {
     width: '100%',

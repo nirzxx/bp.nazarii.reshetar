@@ -34,7 +34,7 @@ export const ModuleCard: React.FC<ModuleCardProps> = ({
           )}
         </View>
         <Text style={styles.lessonsCount}>
-          {lessonsCount} {lessonsCount === 1 ? 'lesson' : 'lessons'}
+          {lessonsCount} {lessonsCount === 1 ? 'lekcia' : 'lekcií'}
         </Text>
       </View>
       <Ionicons

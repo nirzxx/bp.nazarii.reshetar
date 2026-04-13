@@ -10,12 +10,13 @@ import {
   TextInput,
   Alert,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { BlurView } from 'expo-blur';
 import { theme } from 'src/styles/theme';
 import { CourseHeader } from 'src/components/CourseHeader';
 import { LessonItem } from 'src/components/LessonItem';
-import { getCourse, isEnrolled, enrollCourse } from 'src/services/api';
+import { getCourse, isEnrolled, enrollCourse, leaveCourse, verifyCoursePassword as verifyCoursePasswordApi } from 'src/services/api';
 import { useAuth } from 'src/store/AuthContext';
 import { useLanguage } from 'src/store/LanguageContext';
 import {
@@ -39,6 +40,7 @@ export default function CourseDetailsScreen({ navigation, route }: Props) {
   const [enrolled, setEnrolled] = React.useState<boolean>(false);
   const [password, setPassword] = React.useState('');
   const [enrolling, setEnrolling] = React.useState(false);
+  const [leaving, setLeaving] = React.useState(false);
   const [passwordError, setPasswordError] = React.useState('');
   const [isCourseUnlocked, setIsCourseUnlocked] = React.useState(false);
 
@@ -48,7 +50,8 @@ export default function CourseDetailsScreen({ navigation, route }: Props) {
 
       const data = await getCourse(courseId, userId || undefined);
       setCourse(data);
-      setIsCourseUnlocked(!Boolean(String(data?.password ?? '').trim()));
+      const hasPassword = Boolean(String(data?.password ?? '').trim());
+      setIsCourseUnlocked(!hasPassword || Boolean(data?.user_has_course_access));
 
       if (userId) {
         const enrollmentCheck = await isEnrolled(userId, courseId);
@@ -74,15 +77,7 @@ export default function CourseDetailsScreen({ navigation, route }: Props) {
       throw new Error(t('courseEnterPasswordRequired'));
     }
 
-    const response = await fetch('http://localhost:4000/verify-password', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ courseId, password: value }),
-    });
-
-    if (!response.ok) {
-      throw new Error(t('courseInvalidCoursePassword'));
-    }
+    await verifyCoursePasswordApi(courseId, value, userId || undefined);
   };
 
   const handleEnroll = async () => {
@@ -95,16 +90,18 @@ export default function CourseDetailsScreen({ navigation, route }: Props) {
       setEnrolling(true);
       setPasswordError('');
 
-      if (course?.password) {
+      const shouldVerifyPassword = Boolean(String(course?.password ?? '').trim()) && !isCourseUnlocked;
+      if (shouldVerifyPassword) {
         await verifyCoursePassword();
       }
       
       if (!enrolled) {
-        await enrollCourse(userId, courseId, password || undefined);
+        await enrollCourse(userId, courseId, shouldVerifyPassword ? password || undefined : undefined);
       }
       
       setEnrolled(true);
       setIsCourseUnlocked(true);
+      setCourse((prev: any) => prev ? { ...prev, user_has_course_access: true } : prev);
       setPassword('');
       if (!enrolled) {
         Alert.alert(t('courseEnrollSuccessTitle'), t('courseEnrollSuccessMessage'));
@@ -119,6 +116,43 @@ export default function CourseDetailsScreen({ navigation, route }: Props) {
     } finally {
       setEnrolling(false);
     }
+  };
+
+  const handleLeaveCourse = async () => {
+    if (!userId) {
+      Alert.alert(t('commonOk'), t('courseEnrollNeedLogin'));
+      return;
+    }
+
+    Alert.alert(
+      t('courseLeaveConfirmTitle'),
+      t('courseLeaveConfirmMessage'),
+      [
+        { text: t('commonCancel'), style: 'cancel' },
+        {
+          text: t('courseLeaveButton'),
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              setLeaving(true);
+              await leaveCourse(courseId);
+              setEnrolled(false);
+              setPassword('');
+              Alert.alert(t('courseLeaveSuccessTitle'), t('courseLeaveSuccessMessage'), [
+                { text: t('commonOk'), onPress: () => navigation.goBack() },
+              ]);
+            } catch (err: any) {
+              Alert.alert(
+                t('courseLeaveFailedTitle'),
+                err?.message || t('courseFailedEnrollDefault')
+              );
+            } finally {
+              setLeaving(false);
+            }
+          },
+        },
+      ]
+    );
   };
 
   if (loading) {
@@ -149,6 +183,22 @@ export default function CourseDetailsScreen({ navigation, route }: Props) {
 
   return (
     <SafeAreaView style={styles.container}>
+      {enrolled && (
+        <TouchableOpacity
+          style={[styles.leaveButtonFloating, leaving && styles.leaveButtonDisabled]}
+          onPress={handleLeaveCourse}
+          disabled={leaving}
+          accessibilityLabel={t('courseLeaveButton')}
+          activeOpacity={0.8}
+        >
+          {leaving ? (
+            <ActivityIndicator size="small" color={theme.colors.error} />
+          ) : (
+            <Ionicons name="exit-outline" size={18} color={theme.colors.error} />
+          )}
+        </TouchableOpacity>
+      )}
+
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.scrollContent}
@@ -195,7 +245,7 @@ export default function CourseDetailsScreen({ navigation, route }: Props) {
         <View style={styles.enrollmentOverlay}>
           <BlurView intensity={80} tint="dark" style={StyleSheet.absoluteFillObject} />
           <View style={styles.enrollmentCard}>
-            {course.password ? (
+            {course.password && !isCourseUnlocked ? (
               <>
                 <Text style={styles.enrollmentSubtitle}>
                   {!enrolled ? t('coursePasswordPrompt') : t('coursePasswordUnlockPromptLegacy')}
@@ -219,9 +269,11 @@ export default function CourseDetailsScreen({ navigation, route }: Props) {
                 ) : null}
               </>
             ) : (
-              <Text style={styles.enrollmentTitleNoPassword}>
-                {t('courseEnrollPromptNoPassword')}
-              </Text>
+              <>
+                <Text style={styles.enrollmentTitleNoPassword}>
+                  {t('courseEnrollPromptNoPassword')}
+                </Text>
+              </>
             )}
 
             <TouchableOpacity
@@ -302,6 +354,23 @@ const styles = StyleSheet.create({
     color: theme.colors.textSecondary,
     textAlign: 'center',
     marginTop: theme.spacing.lg,
+  },
+  leaveButtonFloating: {
+    position: 'absolute',
+    top: theme.spacing.md,
+    right: theme.spacing.lg,
+    zIndex: 20,
+    width: 38,
+    height: 38,
+    borderRadius: theme.borderRadius.round,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: theme.colors.errorLight,
+    backgroundColor: theme.colors.errorLight,
+    justifyContent: 'center',
+  },
+  leaveButtonDisabled: {
+    opacity: 0.6,
   },
   enrollmentOverlay: {
     position: 'absolute',

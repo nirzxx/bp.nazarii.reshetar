@@ -47,7 +47,7 @@ export const HorizontalCourseCard: React.FC<HorizontalCourseCardProps> = ({
       <View style={styles.metadata}>
         {author && <Text style={styles.author} numberOfLines={1}>{author}</Text>}
         {lessonsCount !== undefined && (
-          <Text style={styles.lessonsCount}>{lessonsCount} lessons</Text>
+          <Text style={styles.lessonsCount}>{lessonsCount} lekcií</Text>
         )}
       </View>
 
@@ -76,7 +76,7 @@ export const HorizontalCourseCard: React.FC<HorizontalCourseCardProps> = ({
           onPress={onSubscribe || (() => {})}
           activeOpacity={0.8}
         >
-          <Text style={styles.subscribeButtonText}>Subscribe</Text>
+          <Text style={styles.subscribeButtonText}>Prihlásiť sa</Text>
         </TouchableOpacity>
       )}
     </TouchableOpacity>

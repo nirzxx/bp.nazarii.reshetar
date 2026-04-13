@@ -31,26 +31,26 @@ export function CourseForm({
   return (
     <View style={styles.container}>
       <View style={styles.fieldGroup}>
-        <Text style={styles.label}>Title</Text>
+        <Text style={styles.label}>Názov</Text>
         <TextInput 
           value={title} 
           onChangeText={setTitle} 
           style={[styles.input, focusedField === 'title' && styles.inputFocused]} 
-          placeholder="Enter course title"
+          placeholder="Zadajte názov kurzu"
           placeholderTextColor={theme.colors.textTertiary}
           onFocus={() => setFocusedField('title')}
           onBlur={() => setFocusedField(null)}
         />
       </View>
       <View style={styles.fieldGroup}>
-        <Text style={styles.label}>Description</Text>
+        <Text style={styles.label}>Popis</Text>
         <TextInput
           value={description}
           onChangeText={setDescription}
           style={[styles.input, styles.inputMultiline, focusedField === 'description' && styles.inputFocused]}
           multiline
           numberOfLines={4}
-          placeholder="Enter course description"
+          placeholder="Zadajte popis kurzu"
           placeholderTextColor={theme.colors.textTertiary}
           textAlignVertical="top"
           onFocus={() => setFocusedField('description')}

@@ -35,7 +35,7 @@ export const PrimaryButton: React.FC<PrimaryButtonProps> = ({
       activeOpacity={0.8}
     >
       <Text style={styles.primaryButtonText}>
-        {loading ? 'Loading...' : title}
+        {loading ? 'Načítava sa...' : title}
       </Text>
     </TouchableOpacity>
   );

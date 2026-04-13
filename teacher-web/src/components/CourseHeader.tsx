@@ -25,7 +25,7 @@ export const CourseHeader: React.FC<CourseHeaderProps> = ({
       )}
       <View style={styles.content}>
         <Text style={styles.title}>{title}</Text>
-        <Text style={styles.teacher}>by {teacher}</Text>
+        <Text style={styles.teacher}>od {teacher}</Text>
         {progress !== undefined && progress > 0 && (
           <View style={styles.progressContainer}>
             <View style={styles.progressBarBackground}>
@@ -36,7 +36,7 @@ export const CourseHeader: React.FC<CourseHeaderProps> = ({
                 ]}
               />
             </View>
-            <Text style={styles.progressText}>{Math.round(progress * 100)}% completed</Text>
+            <Text style={styles.progressText}>{Math.round(progress * 100)}% dokončené</Text>
           </View>
         )}
       </View>

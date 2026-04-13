@@ -14,7 +14,8 @@ import { theme } from 'src/styles/theme';
 import { ScreenContainer } from 'src/components/ScreenContainer';
 import { SearchInput } from 'src/components/SearchInput';
 import { CourseColumn, CourseColumnItem } from 'src/components/CourseColumn';
-import { listCourses } from 'src/services/api';
+import { getEnrolledCourses, listCourses } from 'src/services/api';
+import { useAuth } from 'src/store/AuthContext';
 import { useLanguage } from 'src/store/LanguageContext';
 import { ROUTES } from 'src/types/navigation';
 import { logFail, logSuccess } from 'src/utils/actionLogger';
@@ -32,23 +33,25 @@ type Course = {
 const { width } = Dimensions.get('window');
 
 export default function SearchScreen({ navigation }: any) {
+  const { userId } = useAuth();
   const { t } = useLanguage();
   const [allCourses, setAllCourses] = useState<Course[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(false);
 
-  useFocusEffect(
-    useCallback(() => {
-      loadAllCourses();
-    }, [])
-  );
-
-  const loadAllCourses = async () => {
+  const loadAllCourses = useCallback(async () => {
     try {
       setLoading(true);
-      // Load ALL available courses for browsing and searching
-      const data = await listCourses();
-      const formatted: Course[] = data
+      // Exclude courses already enrolled by current student from search.
+      const [coursesData, enrolledData] = await Promise.all([
+        listCourses(),
+        userId ? getEnrolledCourses(userId) : Promise.resolve([] as any[]),
+      ]);
+      const enrolledCourseIds = new Set(
+        enrolledData.map((course: any) => String(course.id))
+      );
+
+      const formatted: Course[] = coursesData
         .map((c: any) => {
           const lessons = Array.isArray(c.lessons) ? c.lessons : [];
           const lessonsCountFromApi = Number(c.lessons_count_with_material ?? c.lessons_count ?? 0);
@@ -87,7 +90,9 @@ export default function SearchScreen({ navigation }: any) {
             isPasswordProtected: Boolean(String(c.password ?? '').trim()),
           };
         })
-        .filter((course) => course.lessonsCount > 0);
+        .filter((course) => course.lessonsCount > 0)
+        .filter((course) => !enrolledCourseIds.has(course.id));
+
       setAllCourses(formatted);
       logSuccess('LOAD_ALL_COURSES');
     } catch (error) {
@@ -95,7 +100,13 @@ export default function SearchScreen({ navigation }: any) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [t, userId]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadAllCourses();
+    }, [loadAllCourses])
+  );
 
   const filteredCourses = useMemo(() => {
     if (!searchQuery.trim()) return allCourses;

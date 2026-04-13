@@ -18,9 +18,9 @@ type Props = {
 export function FullScreenTextEditor({
   value,
   onSave,
-  title = 'Edit text',
-  placeholder = 'Enter text...\n',
-  buttonLabel = 'Edit text',
+  title = 'Upraviť text',
+  placeholder = 'Zadajte text...\n',
+  buttonLabel = 'Upraviť text',
   disabled,
 }: Props) {
   const [visible, setVisible] = React.useState(false);
@@ -69,14 +69,14 @@ export function FullScreenTextEditor({
             <Text style={styles.headerTitle}>{title}</Text>
             <View style={styles.headerActions}>
               <TouchableOpacity style={[styles.headerBtn, styles.ghostBtn]} onPress={close} disabled={saving}>
-                <Text style={[styles.headerBtnText, styles.ghostBtnText]}>Cancel</Text>
+                <Text style={[styles.headerBtnText, styles.ghostBtnText]}>Zrušiť</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.headerBtn, styles.primaryBtn, saving && styles.headerBtnDisabled]}
                 onPress={handleSave}
                 disabled={saving}
               >
-                {saving ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.primaryBtnText}>Save</Text>}
+                {saving ? <ActivityIndicator size="small" color="#fff" /> : <Text style={styles.primaryBtnText}>Uložiť</Text>}
               </TouchableOpacity>
             </View>
           </View>

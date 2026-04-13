@@ -51,6 +51,36 @@ function isNumericId(value) {
   return /^\d+$/.test(String(value || ''));
 }
 
+function requireAuth(req, res) {
+  const auth = parseAuthHeader(req);
+  if (!auth?.userId) {
+    res.status(401).json({ error: 'Unauthorized' });
+    return null;
+  }
+  return auth;
+}
+
+function requireTeacher(auth, res) {
+  if (String(auth?.role || '').toLowerCase() !== 'teacher') {
+    res.status(403).json({ error: 'Forbidden' });
+    return false;
+  }
+  return true;
+}
+
+async function requireCourseOwnership(req, res, auth, courseId) {
+  const course = await db.getCourse(courseId);
+  if (!course) {
+    res.status(404).json({ error: 'Course not found' });
+    return null;
+  }
+  if (Number(course.teacher_user_id) !== Number(auth.userId)) {
+    res.status(403).json({ error: 'Forbidden' });
+    return null;
+  }
+  return course;
+}
+
 async function authenticate(email, password, roleHint = null) {
   // First check database (same email can exist for multiple roles)
   const users = await db.getUsersByEmail(email);
@@ -411,18 +441,34 @@ app.post('/courses', async (req, res) => {
 });
 
 app.patch('/courses/:id', async (req, res) => {
+  const auth = requireAuth(req, res);
+  if (!auth) return;
+  if (!requireTeacher(auth, res)) return;
   if (!isNumericId(req.params.id)) {
     return res.status(404).json({ error: 'Not found' });
   }
-  const updated = await db.updateCourse(req.params.id, req.body);
+
+  const ownedCourse = await requireCourseOwnership(req, res, auth, req.params.id);
+  if (!ownedCourse) return;
+
+  const sanitizedPatch = {
+    ...req.body,
+    teacher_user_id: ownedCourse.teacher_user_id,
+  };
+  const updated = await db.updateCourse(req.params.id, sanitizedPatch);
   if (!updated) return res.status(404).json({ error: 'Not found' });
   res.json(updated);
 });
 
 app.delete('/courses/:id', async (req, res) => {
+  const auth = requireAuth(req, res);
+  if (!auth) return;
+  if (!requireTeacher(auth, res)) return;
   if (!isNumericId(req.params.id)) {
     return res.status(404).json({ error: 'Not found' });
   }
+  const ownedCourse = await requireCourseOwnership(req, res, auth, req.params.id);
+  if (!ownedCourse) return;
   await db.removeCourse(req.params.id);
   res.status(204).end();
 });
@@ -435,6 +481,11 @@ app.get('/courses/:id/lessons', async (req, res) => {
 });
 
 app.post('/courses/:id/lessons', async (req, res) => {
+  const auth = requireAuth(req, res);
+  if (!auth) return;
+  if (!requireTeacher(auth, res)) return;
+  const ownedCourse = await requireCourseOwnership(req, res, auth, req.params.id);
+  if (!ownedCourse) return;
   const lesson = await db.addLesson(req.params.id, req.body);
   res.status(201).json(lesson);
 });
@@ -446,22 +497,34 @@ app.get('/lessons/:id', async (req, res) => {
 });
 
 app.patch('/lessons/:id', async (req, res) => {
+  const auth = requireAuth(req, res);
+  if (!auth) return;
+  if (!requireTeacher(auth, res)) return;
+  const lesson = await db.getLesson(req.params.id);
+  if (!lesson) return res.status(404).json({ error: 'Not found' });
+  const ownedCourse = await requireCourseOwnership(req, res, auth, lesson.course_id);
+  if (!ownedCourse) return;
   const updated = await db.updateLesson(req.params.id, req.body);
   if (!updated) return res.status(404).json({ error: 'Not found' });
   res.json(updated);
 });
 
 app.delete('/lessons/:id', async (req, res) => {
+  const auth = requireAuth(req, res);
+  if (!auth) return;
+  if (!requireTeacher(auth, res)) return;
+  const lesson = await db.getLesson(req.params.id);
+  if (!lesson) return res.status(404).json({ error: 'Not found' });
+  const ownedCourse = await requireCourseOwnership(req, res, auth, lesson.course_id);
+  if (!ownedCourse) return;
   await db.deleteLesson(req.params.id);
   res.status(204).end();
 });
 
 app.post('/lessons/:id/completions', async (req, res) => {
-  const auth = parseAuthHeader(req);
-  const effectiveUserId = auth?.userId ? Number(auth.userId) : Number(req.body?.userId);
-  if (!effectiveUserId) {
-    return res.status(401).json({ error: 'Unauthorized' });
-  }
+  const auth = requireAuth(req, res);
+  if (!auth) return;
+  const effectiveUserId = Number(auth.userId);
 
   const completion = await db.markLessonCompletedByUserId(effectiveUserId, req.params.id);
   if (!completion) {
@@ -475,11 +538,9 @@ app.post('/lessons/:id/completions', async (req, res) => {
 });
 
 app.post('/enrollments', async (req, res) => {
-  const auth = parseAuthHeader(req);
-  const effectiveUserId = auth?.userId ? Number(auth.userId) : Number(req.body?.userId);
-  if (!effectiveUserId) {
-    return res.status(401).json({ error: 'Unauthorized' });
-  }
+  const auth = requireAuth(req, res);
+  if (!auth) return;
+  const effectiveUserId = Number(auth.userId);
 
   const { courseId, password } = req.body;
   if (!courseId) {
@@ -492,21 +553,49 @@ app.post('/enrollments', async (req, res) => {
     return res.status(404).json({ error: 'Course not found' });
   }
 
-  // Check password if course has one
-  if (course.password && course.password !== password) {
-    return res.status(401).json({ error: 'Invalid course password' });
+  const hasAccess = await db.hasCourseAccessByUserId(effectiveUserId, courseId);
+
+  // Check password only when access has not been granted before.
+  if (course.password && !hasAccess) {
+    if (course.password !== password) {
+      return res.status(401).json({ error: 'Invalid course password' });
+    }
+    await db.grantCourseAccessByUserId(effectiveUserId, courseId);
   }
 
   // Enroll student
   const enrollment = await db.enrollStudentByUserId(effectiveUserId, courseId);
+  await db.grantCourseAccessByUserId(effectiveUserId, courseId);
   res.status(201).json(enrollment || { message: 'Already enrolled' });
+});
+
+app.delete('/enrollments/:courseId', async (req, res) => {
+  const auth = requireAuth(req, res);
+  if (!auth) return;
+
+  const courseId = req.params.courseId;
+  if (!isNumericId(courseId)) {
+    return res.status(404).json({ error: 'Not found' });
+  }
+
+  const removed = await db.unenrollStudentByUserId(Number(auth.userId), courseId);
+  if (!removed) {
+    return res.status(404).json({ error: 'Enrollment not found' });
+  }
+
+  res.status(204).end();
 });
 
 // Backward compatibility for older student clients using userId in path.
 app.get('/enrollments/user/:userId', async (req, res) => {
+  const auth = requireAuth(req, res);
+  if (!auth) return;
   const userId = Number(req.params.userId);
   if (!userId) {
     return res.status(400).json({ error: 'Invalid userId' });
+  }
+  if (Number(auth.userId) !== userId) {
+    return res.status(403).json({ error: 'Forbidden' });
   }
   const courses = await db.getEnrollmentsByUserId(userId);
   res.json(courses);
@@ -514,9 +603,14 @@ app.get('/enrollments/user/:userId', async (req, res) => {
 
 // Backward compatibility for older student clients using userId in path.
 app.get('/enrollments/user/:userId/:courseId', async (req, res) => {
+  const auth = requireAuth(req, res);
+  if (!auth) return;
   const userId = Number(req.params.userId);
   if (!userId) {
     return res.status(400).json({ error: 'Invalid userId' });
+  }
+  if (Number(auth.userId) !== userId) {
+    return res.status(403).json({ error: 'Forbidden' });
   }
   const enrolled = await db.isEnrolledByUserId(userId, req.params.courseId);
   res.json({ enrolled });
@@ -542,6 +636,9 @@ app.get('/enrollments/:courseId', async (req, res) => {
 
 // Verify course password
 app.post('/verify-password', async (req, res) => {
+  const auth = requireAuth(req, res);
+  if (!auth) return;
+  const effectiveUserId = Number(auth.userId);
   const { courseId, password } = req.body;
   
   if (!courseId || !password) {
@@ -561,7 +658,8 @@ app.post('/verify-password', async (req, res) => {
     return res.status(401).json({ error: 'Invalid password' });
   }
 
-  res.json({ valid: true });
+  await db.grantCourseAccessByUserId(effectiveUserId, courseId);
+  res.json({ valid: true, accessGranted: true });
 });
 
 // Quizzes
@@ -586,6 +684,11 @@ app.get('/quizzes', async (req, res) => {
 });
 
 app.post('/courses/:courseId/quizzes', async (req, res) => {
+  const auth = requireAuth(req, res);
+  if (!auth) return;
+  if (!requireTeacher(auth, res)) return;
+  const ownedCourse = await requireCourseOwnership(req, res, auth, req.params.courseId);
+  if (!ownedCourse) return;
   const quiz = await db.createQuiz(req.params.courseId, req.body);
   res.status(201).json(quiz);
 });
@@ -597,18 +700,35 @@ app.get('/quizzes/:id', async (req, res) => {
 });
 
 app.patch('/quizzes/:id', async (req, res) => {
+  const auth = requireAuth(req, res);
+  if (!auth) return;
+  if (!requireTeacher(auth, res)) return;
+  const quiz = await db.getQuiz(req.params.id);
+  if (!quiz) return res.status(404).json({ error: 'Not found' });
+  const ownedCourse = await requireCourseOwnership(req, res, auth, quiz.course_id);
+  if (!ownedCourse) return;
   const updated = await db.updateQuiz(req.params.id, req.body);
   if (!updated) return res.status(404).json({ error: 'Not found' });
   res.json(updated);
 });
 
 app.delete('/quizzes/:id', async (req, res) => {
+  const auth = requireAuth(req, res);
+  if (!auth) return;
+  if (!requireTeacher(auth, res)) return;
+  const quiz = await db.getQuiz(req.params.id);
+  if (!quiz) return res.status(404).json({ error: 'Not found' });
+  const ownedCourse = await requireCourseOwnership(req, res, auth, quiz.course_id);
+  if (!ownedCourse) return;
   await db.deleteQuiz(req.params.id);
   res.status(204).end();
 });
 
 // Alias: POST /quizzes with courseId or lessonId in body
 app.post('/quizzes', async (req, res) => {
+  const auth = requireAuth(req, res);
+  if (!auth) return;
+  if (!requireTeacher(auth, res)) return;
   console.log('📤 POST /quizzes received:', req.body);
   let courseId = req.body.courseId;
   
@@ -622,6 +742,9 @@ app.post('/quizzes', async (req, res) => {
   }
   
   if (!courseId) return res.status(400).json({ error: 'courseId or lessonId required' });
+
+  const ownedCourse = await requireCourseOwnership(req, res, auth, courseId);
+  if (!ownedCourse) return;
   
   console.log('💾 Saving quiz with courseId:', courseId);
   const quiz = await db.createQuiz(courseId, req.body);
@@ -631,34 +754,90 @@ app.post('/quizzes', async (req, res) => {
 
 // Questions
 app.post('/quizzes/:id/questions', async (req, res) => {
+  const auth = requireAuth(req, res);
+  if (!auth) return;
+  if (!requireTeacher(auth, res)) return;
+  const quiz = await db.getQuiz(req.params.id);
+  if (!quiz) return res.status(404).json({ error: 'Not found' });
+  const ownedCourse = await requireCourseOwnership(req, res, auth, quiz.course_id);
+  if (!ownedCourse) return;
   const q = await db.addQuestion(req.params.id, req.body);
   res.status(201).json(q);
 });
 
 app.patch('/questions/:id', async (req, res) => {
+  const auth = requireAuth(req, res);
+  if (!auth) return;
+  if (!requireTeacher(auth, res)) return;
+  const question = await db.getQuestion(req.params.id);
+  if (!question) return res.status(404).json({ error: 'Not found' });
+  const quiz = await db.getQuiz(question.quiz_id);
+  if (!quiz) return res.status(404).json({ error: 'Not found' });
+  const ownedCourse = await requireCourseOwnership(req, res, auth, quiz.course_id);
+  if (!ownedCourse) return;
   const q = await db.updateQuestion(req.params.id, req.body);
   if (!q) return res.status(404).json({ error: 'Not found' });
   res.json(q);
 });
 
 app.delete('/questions/:id', async (req, res) => {
+  const auth = requireAuth(req, res);
+  if (!auth) return;
+  if (!requireTeacher(auth, res)) return;
+  const question = await db.getQuestion(req.params.id);
+  if (!question) return res.status(404).json({ error: 'Not found' });
+  const quiz = await db.getQuiz(question.quiz_id);
+  if (!quiz) return res.status(404).json({ error: 'Not found' });
+  const ownedCourse = await requireCourseOwnership(req, res, auth, quiz.course_id);
+  if (!ownedCourse) return;
   await db.deleteQuestion(req.params.id);
   res.status(204).end();
 });
 
 // Answers
 app.post('/questions/:id/answers', async (req, res) => {
+  const auth = requireAuth(req, res);
+  if (!auth) return;
+  if (!requireTeacher(auth, res)) return;
+  const question = await db.getQuestion(req.params.id);
+  if (!question) return res.status(404).json({ error: 'Not found' });
+  const quiz = await db.getQuiz(question.quiz_id);
+  if (!quiz) return res.status(404).json({ error: 'Not found' });
+  const ownedCourse = await requireCourseOwnership(req, res, auth, quiz.course_id);
+  if (!ownedCourse) return;
   const a = await db.addAnswer(req.params.id, req.body);
   res.status(201).json(a);
 });
 
 app.patch('/answers/:id', async (req, res) => {
+  const auth = requireAuth(req, res);
+  if (!auth) return;
+  if (!requireTeacher(auth, res)) return;
+  const answer = await db.getAnswer(req.params.id);
+  if (!answer) return res.status(404).json({ error: 'Not found' });
+  const question = await db.getQuestion(answer.question_id);
+  if (!question) return res.status(404).json({ error: 'Not found' });
+  const quiz = await db.getQuiz(question.quiz_id);
+  if (!quiz) return res.status(404).json({ error: 'Not found' });
+  const ownedCourse = await requireCourseOwnership(req, res, auth, quiz.course_id);
+  if (!ownedCourse) return;
   const a = await db.updateAnswer(req.params.id, req.body);
   if (!a) return res.status(404).json({ error: 'Not found' });
   res.json(a);
 });
 
 app.delete('/answers/:id', async (req, res) => {
+  const auth = requireAuth(req, res);
+  if (!auth) return;
+  if (!requireTeacher(auth, res)) return;
+  const answer = await db.getAnswer(req.params.id);
+  if (!answer) return res.status(404).json({ error: 'Not found' });
+  const question = await db.getQuestion(answer.question_id);
+  if (!question) return res.status(404).json({ error: 'Not found' });
+  const quiz = await db.getQuiz(question.quiz_id);
+  if (!quiz) return res.status(404).json({ error: 'Not found' });
+  const ownedCourse = await requireCourseOwnership(req, res, auth, quiz.course_id);
+  if (!ownedCourse) return;
   await db.deleteAnswer(req.params.id);
   res.status(204).end();
 });
@@ -670,17 +849,42 @@ app.get('/quizzes/:id/tiles', async (req, res) => {
 });
 
 app.post('/quizzes/:id/tiles', async (req, res) => {
+  const auth = requireAuth(req, res);
+  if (!auth) return;
+  if (!requireTeacher(auth, res)) return;
+  const quiz = await db.getQuiz(req.params.id);
+  if (!quiz) return res.status(404).json({ error: 'Not found' });
+  const ownedCourse = await requireCourseOwnership(req, res, auth, quiz.course_id);
+  if (!ownedCourse) return;
   const tile = await db.addTile(req.params.id, req.body);
   res.status(201).json(tile);
 });
 
 app.patch('/tiles/:id', async (req, res) => {
-  const tile = await db.updateTile(req.params.id, req.body);
-  if (!tile) return res.status(404).json({ error: 'Not found' });
-  res.json(tile);
+  const auth = requireAuth(req, res);
+  if (!auth) return;
+  if (!requireTeacher(auth, res)) return;
+  const existingTile = await db.getTile(req.params.id);
+  if (!existingTile) return res.status(404).json({ error: 'Not found' });
+  const quiz = await db.getQuiz(existingTile.quiz_id);
+  if (!quiz) return res.status(404).json({ error: 'Not found' });
+  const ownedCourse = await requireCourseOwnership(req, res, auth, quiz.course_id);
+  if (!ownedCourse) return;
+  const updatedTile = await db.updateTile(req.params.id, req.body);
+  if (!updatedTile) return res.status(404).json({ error: 'Not found' });
+  res.json(updatedTile);
 });
 
 app.delete('/tiles/:id', async (req, res) => {
+  const auth = requireAuth(req, res);
+  if (!auth) return;
+  if (!requireTeacher(auth, res)) return;
+  const tile = await db.getTile(req.params.id);
+  if (!tile) return res.status(404).json({ error: 'Not found' });
+  const quiz = await db.getQuiz(tile.quiz_id);
+  if (!quiz) return res.status(404).json({ error: 'Not found' });
+  const ownedCourse = await requireCourseOwnership(req, res, auth, quiz.course_id);
+  if (!ownedCourse) return;
   await db.deleteTile(req.params.id);
   res.status(204).end();
 });

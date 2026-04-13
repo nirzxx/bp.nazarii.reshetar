@@ -95,6 +95,15 @@ export async function initDb() {
     );
   `);
   await pool.query(`
+    CREATE TABLE IF NOT EXISTS course_unlocks (
+      id SERIAL PRIMARY KEY,
+      student_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      course_id INTEGER NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+      unlocked_at TIMESTAMP DEFAULT NOW(),
+      UNIQUE(student_user_id, course_id)
+    );
+  `);
+  await pool.query(`
     CREATE TABLE IF NOT EXISTS quizzes (
       id SERIAL PRIMARY KEY,
       course_id INTEGER REFERENCES courses(id) ON DELETE CASCADE,
@@ -149,6 +158,8 @@ export async function initDb() {
   // Create indexes
   await pool.query('CREATE INDEX IF NOT EXISTS idx_courses_teacher_user_id ON courses(teacher_user_id)');
   await pool.query('CREATE INDEX IF NOT EXISTS idx_enrollments_student_user_id ON enrollments(student_user_id)');
+  await pool.query('CREATE INDEX IF NOT EXISTS idx_course_unlocks_student_user_id ON course_unlocks(student_user_id)');
+  await pool.query('CREATE INDEX IF NOT EXISTS idx_course_unlocks_course_id ON course_unlocks(course_id)');
   await pool.query('CREATE INDEX IF NOT EXISTS idx_lesson_completions_student_user_id ON lesson_completions(student_user_id)');
   await pool.query('CREATE INDEX IF NOT EXISTS idx_lesson_completions_lesson_id ON lesson_completions(lesson_id)');
   await pool.query('CREATE INDEX IF NOT EXISTS idx_quiz_attempts_student_user_id ON quiz_attempts(student_user_id)');
@@ -234,6 +245,20 @@ export const db = {
     if (!course) return null;
 
     if (userId) {
+      const { rows: accessRows } = await pool.query(
+        `SELECT EXISTS(
+           SELECT 1
+           FROM enrollments e
+           WHERE e.student_user_id = $1 AND e.course_id = $2
+         ) OR EXISTS(
+           SELECT 1
+           FROM course_unlocks cu
+           WHERE cu.student_user_id = $1 AND cu.course_id = $2
+         ) AS has_access`,
+        [Number(userId), Number(id)]
+      );
+      course.user_has_course_access = !Boolean(String(course.password ?? '').trim()) || Boolean(accessRows[0]?.has_access);
+
       const lessons = await pool.query(
         `SELECT
            l.*,
@@ -380,6 +405,47 @@ export const db = {
       [userId, courseId]
     );
     return rows[0];
+  },
+
+  async unenrollStudentByUserId(userId, courseId) {
+    const normalizedUserId = Number(userId);
+    const normalizedCourseId = Number(courseId);
+    const { rowCount } = await pool.query(
+      'DELETE FROM enrollments WHERE student_user_id=$1 AND course_id=$2',
+      [normalizedUserId, normalizedCourseId]
+    );
+    return rowCount > 0;
+  },
+
+  async grantCourseAccessByUserId(userId, courseId) {
+    const normalizedUserId = Number(userId);
+    const normalizedCourseId = Number(courseId);
+    const { rows } = await pool.query(
+      `INSERT INTO course_unlocks(student_user_id, course_id)
+       VALUES($1, $2)
+       ON CONFLICT (student_user_id, course_id) DO NOTHING
+       RETURNING *`,
+      [normalizedUserId, normalizedCourseId]
+    );
+    return rows[0] || null;
+  },
+
+  async hasCourseAccessByUserId(userId, courseId) {
+    const normalizedUserId = Number(userId);
+    const normalizedCourseId = Number(courseId);
+    const { rows } = await pool.query(
+      `SELECT EXISTS(
+         SELECT 1
+         FROM enrollments e
+         WHERE e.student_user_id = $1 AND e.course_id = $2
+       ) OR EXISTS(
+         SELECT 1
+         FROM course_unlocks cu
+         WHERE cu.student_user_id = $1 AND cu.course_id = $2
+       ) AS has_access`,
+      [normalizedUserId, normalizedCourseId]
+    );
+    return Boolean(rows[0]?.has_access);
   },
 
   async getEnrollmentsByUserId(userId) {
@@ -627,6 +693,11 @@ export const db = {
     await pool.query('DELETE FROM questions WHERE id=$1', [id]);
   },
 
+  async getQuestion(id) {
+    const { rows } = await pool.query('SELECT * FROM questions WHERE id=$1 LIMIT 1', [id]);
+    return rows[0] || null;
+  },
+
   // ============ Answers ============
   async addAnswer(questionId, payload) {
     const { rows } = await pool.query(
@@ -651,6 +722,11 @@ export const db = {
 
   async deleteAnswer(id) {
     await pool.query('DELETE FROM answers WHERE id=$1', [id]);
+  },
+
+  async getAnswer(id) {
+    const { rows } = await pool.query('SELECT * FROM answers WHERE id=$1 LIMIT 1', [id]);
+    return rows[0] || null;
   },
 
   // ============ Tiles ============
@@ -699,6 +775,11 @@ export const db = {
 
   async deleteTile(id) {
     await pool.query('DELETE FROM quiz_tiles WHERE id=$1', [id]);
+  },
+
+  async getTile(id) {
+    const { rows } = await pool.query('SELECT * FROM quiz_tiles WHERE id=$1 LIMIT 1', [id]);
+    return rows[0] || null;
   },
 
   // ============ Users ============

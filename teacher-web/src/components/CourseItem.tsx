@@ -35,7 +35,7 @@ export function CourseItem({ course, onPress }: { course: Course; onPress: () =>
         </View>
         <View style={styles.footer}>
           <View style={styles.badge}>
-            <Text style={styles.badgeText}>Course</Text>
+            <Text style={styles.badgeText}>Kurz</Text>
           </View>
           <Text style={styles.arrow}>→</Text>
         </View>

@@ -68,12 +68,12 @@ export default function TeacherCourseEditScreen({ route, navigation }: any) {
         if (moduleId) {
           updateBlock(moduleId, blockId, { url: fullUrl });
         }
-        Alert.alert('Uploaded', 'File uploaded successfully.');
+        Alert.alert('Nahrané', 'Súbor bol úspešne nahraný.');
       } else {
-        Alert.alert('Upload failed', 'Server did not return a URL');
+        Alert.alert('Nahrávanie zlyhalo', 'Server nevrátil URL');
       }
     } catch (e: any) {
-      Alert.alert('Upload error', e.message || 'Failed to upload');
+      Alert.alert('Chyba nahrávania', e.message || 'Nepodarilo sa nahrať súbor');
     } finally {
       setUploading(false);
       setActiveUploadModule(null);
@@ -200,7 +200,7 @@ export default function TeacherCourseEditScreen({ route, navigation }: any) {
   const createNewQuizForBlock = async (blockId: string, moduleId: string) => {
     if (!id) return;
     try {
-      const quiz = await createQuiz(id, 'New Quiz');
+      const quiz = await createQuiz(id, 'Nový kvíz');
       setEditingQuizzes(prev => ({ ...prev, [blockId]: quiz }));
       
       // Update the block with quiz ID and title
@@ -225,7 +225,7 @@ export default function TeacherCourseEditScreen({ route, navigation }: any) {
 
   const addQuestionToQuiz = async (blockId: string, quizId: number) => {
     const { addQuestion } = await import('src/store/quizzes');
-    await addQuestion(quizId, 'New Question');
+    await addQuestion(quizId, 'Nová otázka');
     await loadQuizForBlock(blockId, quizId);
   };
 
@@ -243,7 +243,7 @@ export default function TeacherCourseEditScreen({ route, navigation }: any) {
 
   const addAnswerToQuestion = async (blockId: string, quizId: number, questionId: number) => {
     const { addAnswer } = await import('src/store/quizzes');
-    await addAnswer(questionId, 'New Answer', false);
+    await addAnswer(questionId, 'Nová odpoveď', false);
     await loadQuizForBlock(blockId, quizId);
   };
 
@@ -278,7 +278,7 @@ export default function TeacherCourseEditScreen({ route, navigation }: any) {
 
   const handleSave = React.useCallback(async () => {
     if (!currentTitle.trim()) {
-      Alert.alert('Validation Error', 'Course title is required');
+      Alert.alert('Chyba overenia', 'Názov kurzu je povinný');
       return;
     }
 
@@ -287,7 +287,7 @@ export default function TeacherCourseEditScreen({ route, navigation }: any) {
       if (!id) {
         const newCourse = await addCourse({ title: currentTitle, description: currentDescription, lessons: [] });
         setSaveStatus('saved');
-        Alert.alert('Success', 'Course created!');
+        Alert.alert('Úspech', 'Kurz bol vytvorený!');
         navigation.replace('EditCourse', { id: newCourse.id });
         return;
       }
@@ -299,7 +299,7 @@ export default function TeacherCourseEditScreen({ route, navigation }: any) {
 
       for (const mod of newModules) {
         if (!mod.title?.trim()) {
-          Alert.alert('Validation Error', 'All modules must have a title');
+          Alert.alert('Chyba overenia', 'Všetky moduly musia mať názov');
           return;
         }
         const content = JSON.stringify(mod.blocks || []);
@@ -320,14 +320,14 @@ export default function TeacherCourseEditScreen({ route, navigation }: any) {
       }
 
       setSaveStatus('saved');
-      Alert.alert('Success', 'All changes saved!');
+      Alert.alert('Úspech', 'Všetky zmeny boli uložené!');
       await loadCourse();
       
       // Reset status after 2 seconds
       setTimeout(() => setSaveStatus('idle'), 2000);
     } catch (e: any) {
       setSaveStatus('error');
-      Alert.alert('Error', e.message || 'Failed to save');
+      Alert.alert('Chyba', e.message || 'Nepodarilo sa uložiť');
       setTimeout(() => setSaveStatus('idle'), 2000);
     }
   }, [id, modules, currentTitle, currentDescription, loadCourse, navigation]);
@@ -423,14 +423,14 @@ export default function TeacherCourseEditScreen({ route, navigation }: any) {
     >
       {responsive.isDesktop && (
         <View style={styles.pageHeader}>
-          <Text style={styles.pageTitle}>{id ? 'Edit Course' : 'Create Course'}</Text>
-          <Text style={styles.pageSubtitle}>Manage course details and modules</Text>
+          <Text style={styles.pageTitle}>{id ? 'Upraviť kurz' : 'Vytvoriť kurz'}</Text>
+          <Text style={styles.pageSubtitle}>Spravujte údaje kurzu a moduly</Text>
         </View>
       )}
 
       <View style={styles.mainSection}>
         <View style={styles.sectionCard}>
-          <Text style={styles.sectionTitle}>Course Information</Text>
+          <Text style={styles.sectionTitle}>Informácie o kurze</Text>
           <CourseForm 
             initial={course} 
             onSubmit={(data, title, description) => {
@@ -441,14 +441,14 @@ export default function TeacherCourseEditScreen({ route, navigation }: any) {
           
           {/* Password Field */}
           <View style={styles.fieldGroup}>
-            <Text style={styles.label}>Course Password (Optional)</Text>
+            <Text style={styles.label}>Heslo kurzu (voliteľné)</Text>
             <View style={styles.passwordFieldContainer}>
               <Text style={styles.passwordIcon}>🔐</Text>
               <TextInput
                 value={currentPassword}
                 onChangeText={setCurrentPassword}
                 style={[styles.passwordInput, { flex: 1 }]}
-                placeholder="Set a password to protect this course"
+                placeholder="Nastavte heslo na ochranu tohto kurzu"
                 placeholderTextColor={theme.colors.textTertiary}
                 secureTextEntry
               />
@@ -458,7 +458,7 @@ export default function TeacherCourseEditScreen({ route, navigation }: any) {
                 </TouchableOpacity>
               )}
             </View>
-            <Text style={styles.passwordHint}>Students will need this password to enroll and access course content</Text>
+            <Text style={styles.passwordHint}>Študenti budú toto heslo potrebovať na zápis a prístup k obsahu kurzu</Text>
           </View>
         </View>
 
@@ -466,12 +466,12 @@ export default function TeacherCourseEditScreen({ route, navigation }: any) {
           <View style={styles.sectionCard}>
             <View style={styles.sectionHeader}>
               <View>
-                <Text style={styles.sectionTitle}>Course Modules</Text>
-                <Text style={styles.sectionSubtitle}>Add and organize learning content</Text>
+                <Text style={styles.sectionTitle}>Moduly kurzu</Text>
+                <Text style={styles.sectionSubtitle}>Pridávajte a organizujte vzdelávací obsah</Text>
               </View>
               <TouchableOpacity onPress={addTempModule} style={styles.addModuleBtn}>
                 <Text style={styles.addModuleBtnIcon}>+</Text>
-                <Text style={styles.addModuleBtnText}>Add Module</Text>
+                <Text style={styles.addModuleBtnText}>Pridať modul</Text>
               </TouchableOpacity>
             </View>
 
@@ -484,12 +484,12 @@ export default function TeacherCourseEditScreen({ route, navigation }: any) {
                   </View>
                   <View style={styles.moduleTitleContainer}>
                     <Text style={styles.moduleLabel}>
-                      {item.isNew ? 'New Module' : `Module ${index + 1}`}
+                      {item.isNew ? 'Nový modul' : `Modul ${index + 1}`}
                     </Text>
                     <TextInput
                       style={styles.moduleTitleInput}
                       value={item.title}
-                      placeholder="Enter module title"
+                      placeholder="Zadajte názov modulu"
                       onChangeText={t => updateModuleTitle(item.id, t)}
                     />
                   </View>
@@ -497,8 +497,8 @@ export default function TeacherCourseEditScreen({ route, navigation }: any) {
 
                 <View style={styles.blocksSection}>
                   <View style={styles.blocksHeader}>
-                    <Text style={styles.blocksLabel}>Content Blocks</Text>
-                    <Text style={styles.blocksHint}>Text, images or integrated Quiz</Text>
+                    <Text style={styles.blocksLabel}>Bloky obsahu</Text>
+                    <Text style={styles.blocksHint}>Text, obrázky alebo integrovaný kvíz</Text>
                   </View>
                   <View style={styles.addBlocksRow}>
                     <TouchableOpacity onPress={() => addBlock(item.id, 'text')} style={styles.addBlockBtn}>
@@ -507,11 +507,11 @@ export default function TeacherCourseEditScreen({ route, navigation }: any) {
                     </TouchableOpacity>
                     <TouchableOpacity onPress={() => addBlock(item.id, 'image')} style={styles.addBlockBtn}>
                       <Text style={styles.addBlockIcon}></Text>
-                      <Text style={styles.addBlockText}>Image</Text>
+                      <Text style={styles.addBlockText}>Obrázok</Text>
                     </TouchableOpacity>
                     <TouchableOpacity onPress={() => addBlock(item.id, 'quiz')} style={styles.addBlockBtn}>
                     <Text style={styles.addBlockIcon}></Text>
-                      <Text style={styles.addBlockText}>Quiz</Text>
+                      <Text style={styles.addBlockText}>Kvíz</Text>
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -522,11 +522,11 @@ export default function TeacherCourseEditScreen({ route, navigation }: any) {
                       <View style={styles.blockHeader}>
                         <View style={styles.blockTypePill}>
                           <Text style={styles.blockTypeText}>
-                            {block.type === 'text' ? 'TEXT' : block.type === 'image' ? 'IMAGE' : block.quizTitle ? `QUIZ · ${block.quizTitle}` : 'QUIZ'}
+                            {block.type === 'text' ? 'TEXT' : block.type === 'image' ? 'OBRÁZOK' : block.quizTitle ? `KVÍZ · ${block.quizTitle}` : 'KVÍZ'}
                           </Text>
                         </View>
                         <TouchableOpacity onPress={() => removeBlock(item.id, block.id)} style={styles.blockRemoveBtn}>
-                          <Text style={styles.blockRemoveText}>Remove</Text>
+                          <Text style={styles.blockRemoveText}>Odstrániť</Text>
                         </TouchableOpacity>
                       </View>
 
@@ -535,9 +535,9 @@ export default function TeacherCourseEditScreen({ route, navigation }: any) {
                           <FullScreenTextEditor
                             value={block.content || ''}
                             onSave={async (t) => updateBlock(item.id, block.id, { content: t })}
-                            title="Edit text block"
-                            placeholder="Enter text content"
-                            buttonLabel="Edit Text"
+                            title="Upraviť textový blok"
+                            placeholder="Zadajte textový obsah"
+                            buttonLabel="Upraviť text"
                           />
                         </View>
                       ) : block.type === 'image' ? (
@@ -545,7 +545,7 @@ export default function TeacherCourseEditScreen({ route, navigation }: any) {
                           <TextInput
                             style={styles.input}
                             value={block.url || ''}
-                            placeholder="Image URL"
+                            placeholder="URL obrázka"
                             placeholderTextColor={theme.colors.textTertiary}
                             onChangeText={t => updateBlock(item.id, block.id, { url: t })}
                           />
@@ -555,7 +555,7 @@ export default function TeacherCourseEditScreen({ route, navigation }: any) {
                             disabled={uploading}
                           >
                             <Text style={styles.uploadBtnText}>
-                              {uploading ? 'Uploading...' : 'Select Image'}
+                              {uploading ? 'Nahráva sa...' : 'Vybrať obrázok'}
                             </Text>
                           </TouchableOpacity>
                         </>
@@ -571,7 +571,7 @@ export default function TeacherCourseEditScreen({ route, navigation }: any) {
                                 }
                               }}
                             >
-                              <Text style={styles.createQuizInlineBtnText}>Create & Edit Quiz</Text>
+                              <Text style={styles.createQuizInlineBtnText}>Vytvoriť a upraviť kvíz</Text>
                             </TouchableOpacity>
                           ) : (
                             <TouchableOpacity
@@ -579,7 +579,7 @@ export default function TeacherCourseEditScreen({ route, navigation }: any) {
                               onPress={() => navigation.navigate('EditQuiz', { quizId: block.quizId })}
                             >
                               <Text style={styles.createQuizInlineBtnText}>
-                                {block.quizTitle || 'Quiz'} (ID: {block.quizId})
+                                {block.quizTitle || 'Kvíz'} (ID: {block.quizId})
                               </Text>
                             </TouchableOpacity>
                           )}
@@ -592,11 +592,11 @@ export default function TeacherCourseEditScreen({ route, navigation }: any) {
                 <View style={styles.moduleActions}>
                   {item.isNew ? (
                     <TouchableOpacity style={styles.cancelBtn} onPress={() => removeTempModule(item.id)}>
-                      <Text style={styles.cancelBtnText}>Cancel</Text>
+                      <Text style={styles.cancelBtnText}>Zrušiť</Text>
                     </TouchableOpacity>
                   ) : (
                     <TouchableOpacity onPress={() => deleteModule(item.id)} style={styles.deleteModuleBtn}>
-                      <Text style={styles.deleteModuleBtnText}>Delete Module</Text>
+                      <Text style={styles.deleteModuleBtnText}>Odstrániť modul</Text>
                     </TouchableOpacity>
                   )}
                 </View>
@@ -609,18 +609,18 @@ export default function TeacherCourseEditScreen({ route, navigation }: any) {
               style={styles.deleteCourseBtn}
               onPress={async () => {
                 if (Platform.OS === 'web') {
-                  if (window.confirm('Are you sure you want to delete this course?')) {
+                  if (window.confirm('Naozaj chcete odstrániť tento kurz?')) {
                     await removeCourse(id);
                     navigation.goBack();
                   }
                 } else {
                   Alert.alert(
-                    'Delete Course',
-                    'Are you sure you want to delete this course?',
+                    'Odstrániť kurz',
+                    'Naozaj chcete odstrániť tento kurz?',
                     [
-                      { text: 'Cancel', style: 'cancel' },
+                      { text: 'Zrušiť', style: 'cancel' },
                       { 
-                        text: 'Delete', 
+                        text: 'Odstrániť', 
                         style: 'destructive',
                         onPress: async () => {
                           await removeCourse(id);
@@ -632,7 +632,7 @@ export default function TeacherCourseEditScreen({ route, navigation }: any) {
                 }
               }}
             >
-              <Text style={styles.deleteCourseBtnText}>Delete Entire Course</Text>
+              <Text style={styles.deleteCourseBtnText}>Odstrániť celý kurz</Text>
             </TouchableOpacity>
           )}
           </View>

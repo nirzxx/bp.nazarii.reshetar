@@ -158,7 +158,7 @@ export async function apiJson<T>(path: string, options: RequestInit = {}, body?:
         authFailureHandler?.();
       }
       console.error('[API] Error:', { status: response.status, message });
-      throw new Error(message || `Request failed (${response.status})`);
+      throw new Error(message || `Požiadavka zlyhala (${response.status})`);
     }
 
     const text = await response.text();
@@ -205,7 +205,7 @@ export async function uploadFile(file: File | Blob, fieldName = 'file') {
   const res = await fetch(`${API_URL}/upload`, { method: 'POST', body: form });
   if (!res.ok) {
     const message = await safeReadText(res);
-    throw new Error(message || 'Upload failed');
+    throw new Error(message || 'Nahrávanie zlyhalo');
   }
   return (await res.json()) as UploadResult;
 }

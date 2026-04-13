@@ -15,22 +15,22 @@ export default function TeacherProfileSettingsScreen() {
 
   const handleChangePassword = async () => {
     if (!userId) {
-      Alert.alert('Error', 'User is not available');
+      Alert.alert('Chyba', 'Používateľ nie je dostupný');
       return;
     }
 
     if (!currentPassword || !newPassword || !confirmPassword) {
-      Alert.alert('Validation', 'Please fill all password fields');
+      Alert.alert('Overenie', 'Vyplňte všetky polia hesla');
       return;
     }
 
     if (newPassword.length < 6) {
-      Alert.alert('Validation', 'New password must be at least 6 characters');
+      Alert.alert('Overenie', 'Nové heslo musí mať aspoň 6 znakov');
       return;
     }
 
     if (newPassword !== confirmPassword) {
-      Alert.alert('Validation', 'New passwords do not match');
+      Alert.alert('Overenie', 'Nové heslá sa nezhodujú');
       return;
     }
 
@@ -44,9 +44,9 @@ export default function TeacherProfileSettingsScreen() {
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      Alert.alert('Success', 'Password changed successfully');
+      Alert.alert('Úspech', 'Heslo bolo úspešne zmenené');
     } catch (error: any) {
-      Alert.alert('Error', error?.message || 'Failed to change password');
+      Alert.alert('Chyba', error?.message || 'Nepodarilo sa zmeniť heslo');
     } finally {
       setSubmitting(false);
     }
@@ -60,55 +60,55 @@ export default function TeacherProfileSettingsScreen() {
             <Text style={styles.avatarBadgeText}>{(fullName || email || 'T').slice(0, 1).toUpperCase()}</Text>
           </View>
           <View style={styles.heroTextWrap}>
-            <Text style={styles.heroTitle}>Teacher profile settings</Text>
-            <Text style={styles.heroSubtitle}>Manage your account details and secure access</Text>
+            <Text style={styles.heroTitle}>Nastavenia profilu učiteľa</Text>
+            <Text style={styles.heroSubtitle}>Spravujte údaje účtu a bezpečný prístup</Text>
           </View>
         </View>
 
         <View style={[styles.grid, isWide && styles.gridWide]}>
           <View style={[styles.card, isWide && styles.cardWide]}>
-            <Text style={styles.sectionTitle}>Profile</Text>
-            <Text style={styles.label}>Full name</Text>
+            <Text style={styles.sectionTitle}>Profil</Text>
+            <Text style={styles.label}>Celé meno</Text>
             <View style={styles.readonlyField}>
               <Text style={styles.readonlyValue}>{fullName || '—'}</Text>
             </View>
 
-            <Text style={styles.label}>Email</Text>
+            <Text style={styles.label}>E-mail</Text>
             <View style={styles.readonlyField}>
               <Text style={styles.readonlyValue}>{email || '—'}</Text>
             </View>
           </View>
 
           <View style={[styles.card, isWide && styles.cardWide]}>
-            <Text style={styles.sectionTitle}>Security</Text>
-            <Text style={styles.sectionHint}>Use a strong password with at least 6 characters.</Text>
-            <Text style={styles.label}>Current password</Text>
+            <Text style={styles.sectionTitle}>Bezpečnosť</Text>
+            <Text style={styles.sectionHint}>Použite silné heslo s aspoň 6 znakmi.</Text>
+            <Text style={styles.label}>Aktuálne heslo</Text>
             <TextInput
               style={styles.input}
               value={currentPassword}
               onChangeText={setCurrentPassword}
               secureTextEntry
-              placeholder="Current password"
+              placeholder="Aktuálne heslo"
               placeholderTextColor={theme.colors.textTertiary}
             />
 
-            <Text style={styles.label}>New password</Text>
+            <Text style={styles.label}>Nové heslo</Text>
             <TextInput
               style={styles.input}
               value={newPassword}
               onChangeText={setNewPassword}
               secureTextEntry
-              placeholder="New password"
+              placeholder="Nové heslo"
               placeholderTextColor={theme.colors.textTertiary}
             />
 
-            <Text style={styles.label}>Confirm new password</Text>
+            <Text style={styles.label}>Potvrďte nové heslo</Text>
             <TextInput
               style={styles.input}
               value={confirmPassword}
               onChangeText={setConfirmPassword}
               secureTextEntry
-              placeholder="Confirm new password"
+              placeholder="Potvrďte nové heslo"
               placeholderTextColor={theme.colors.textTertiary}
             />
 
@@ -117,7 +117,7 @@ export default function TeacherProfileSettingsScreen() {
               onPress={handleChangePassword}
               disabled={submitting}
             >
-              <Text style={styles.buttonText}>{submitting ? 'Saving...' : 'Save changes'}</Text>
+              <Text style={styles.buttonText}>{submitting ? 'Ukladá sa...' : 'Uložiť zmeny'}</Text>
             </TouchableOpacity>
           </View>
         </View>

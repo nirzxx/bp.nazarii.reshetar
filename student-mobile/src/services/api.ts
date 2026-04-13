@@ -192,6 +192,14 @@ export const isEnrolled = (userId: number, courseId: string | number) =>
   apiJson<{ enrolled: boolean }>(`/enrollments/user/${userId}/${courseId}`);
 export const enrollCourse = (userId: number, courseId: string | number, password?: string) =>
   apiJson<any>('/enrollments', { method: 'POST' }, { userId, courseId, password });
+export const leaveCourse = (courseId: string | number) =>
+  apiJson<void>(`/enrollments/${courseId}`, { method: 'DELETE' });
+export const verifyCoursePassword = (courseId: string | number, password: string, userId?: number) =>
+  apiJson<{ valid: boolean; accessGranted?: boolean }>(
+    '/verify-password',
+    { method: 'POST' },
+    { courseId, password, userId }
+  );
 
 // userId-based variants (prefer these)
 export const isEnrolledByUserId = isEnrolled;

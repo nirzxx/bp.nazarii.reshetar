@@ -27,7 +27,7 @@ const CourseListSidebar: React.FC<Props> = ({ courses, selectedId, loading, onSe
   return (
     <View style={styles.sidebar}>
       <View style={styles.headerRow}>
-        <Text style={styles.heading}>Courses</Text>
+        <Text style={styles.heading}>Kurzy</Text>
         {onRefresh && (
           <Pressable style={styles.iconBtn} onPress={onRefresh}>
             <Ionicons name="reload" size={18} color={theme.colors.textSecondary} />
@@ -47,7 +47,7 @@ const CourseListSidebar: React.FC<Props> = ({ courses, selectedId, loading, onSe
         />
       )}
       <Pressable style={styles.addBtn} onPress={onAdd}>
-        <Text style={styles.addBtnText}>+ Create Course</Text>
+        <Text style={styles.addBtnText}>+ Vytvoriť kurz</Text>
       </Pressable>
     </View>
   );
