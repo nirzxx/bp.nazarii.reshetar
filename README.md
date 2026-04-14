@@ -40,13 +40,11 @@ This is the intended product model and the required direction for all further de
 - teacher-web
 - student-mobile
 
-### Legacy or placeholder module
-- api-server (placeholder, not used for runtime)
-- shared-types (shared package placeholder)
-
 ### Removed legacy modules
 - apps/mobile (removed)
 - apps/websites (removed)
+- api-server (removed placeholder)
+- shared-types (removed placeholder)
 
 ## Local Development
 

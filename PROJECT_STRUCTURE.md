@@ -10,8 +10,6 @@ graph TD
     ROOT --> SERVER["server/\nShared backend API"]
     ROOT --> STUDENT["student-mobile/\nStudent mobile app"]
     ROOT --> TEACHER["teacher-web/\nTeacher web app"]
-    ROOT --> SHARED_TYPES["shared-types/\nShared package placeholder"]
-    ROOT --> API_PLACEHOLDER["api-server/\nLegacy placeholder"]
 ```
 
 ## Runtime модулі
@@ -19,11 +17,6 @@ graph TD
 1. server
 2. student-mobile
 3. teacher-web
-
-## Нерuntime модулі
-
-1. api-server: заглушка, не використовується для запуску.
-2. shared-types: заготовка під спільні типи.
 
 ## Деталізація по пакетах
 
@@ -76,6 +69,7 @@ graph TD
 
 1. Видалено legacy дублікати apps/mobile і apps/websites.
 2. Видалено teacher-код із student-mobile.
+3. Видалено placeholder модулі api-server і shared-types.
 
 ## Поточний технічний борг
 
