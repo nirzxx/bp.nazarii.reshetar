@@ -5,7 +5,7 @@ import {
   StyleSheet,
   ScrollView,
   SafeAreaView,
-  TouchableOpacity,
+  Pressable,
   ActivityIndicator,
   TextInput,
   Alert,
@@ -184,19 +184,18 @@ export default function CourseDetailsScreen({ navigation, route }: Props) {
   return (
     <SafeAreaView style={styles.container}>
       {enrolled && (
-        <TouchableOpacity
-          style={[styles.leaveButtonFloating, leaving && styles.leaveButtonDisabled]}
+        <Pressable
+          style={({ pressed }) => [styles.leaveButtonFloating, leaving && styles.leaveButtonDisabled, pressed && !leaving && styles.buttonPressed]}
           onPress={handleLeaveCourse}
           disabled={leaving}
           accessibilityLabel={t('courseLeaveButton')}
-          activeOpacity={0.8}
         >
           {leaving ? (
             <ActivityIndicator size="small" color={theme.colors.error} />
           ) : (
             <Ionicons name="exit-outline" size={18} color={theme.colors.error} />
           )}
-        </TouchableOpacity>
+        </Pressable>
       )}
 
       <ScrollView
@@ -204,6 +203,7 @@ export default function CourseDetailsScreen({ navigation, route }: Props) {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         scrollEnabled={enrolled && isCourseUnlocked}
+        keyboardShouldPersistTaps="handled"
       >
         <CourseHeader
           title={course.title}
@@ -219,11 +219,11 @@ export default function CourseDetailsScreen({ navigation, route }: Props) {
         {visibleLessons.length > 0 && (
           <View style={styles.modulesSection}>
             <Text style={styles.sectionTitle}>{t('courseLessonsTitle')}</Text>
-            {visibleLessons.map((lesson: any, index: number) => {
+            {visibleLessons.map((lesson: any) => {
               return (
                 <LessonItem
                   key={lesson.id}
-                  title={`${index + 1}. ${lesson.title}`}
+                  title={lesson.title}
                   duration={lesson.duration}
                   completed={lesson.completed || false}
                   onPress={() =>
@@ -276,18 +276,17 @@ export default function CourseDetailsScreen({ navigation, route }: Props) {
               </>
             )}
 
-            <TouchableOpacity
-              style={[styles.enrollButton, enrolling && styles.enrollButtonDisabled]}
+            <Pressable
+              style={({ pressed }) => [styles.enrollButton, enrolling && styles.enrollButtonDisabled, pressed && !enrolling && styles.buttonPressed]}
               onPress={handleEnroll}
               disabled={enrolling}
-              activeOpacity={0.8}
             >
               {enrolling ? (
                 <ActivityIndicator size="small" color={theme.colors.background} />
               ) : (
                 <Text style={styles.enrollButtonText}>{!enrolled ? t('courseEnrollButton') : t('courseUnlock')}</Text>
               )}
-            </TouchableOpacity>
+            </Pressable>
           </View>
         </View>
       )}
@@ -438,6 +437,9 @@ const styles = StyleSheet.create({
   },
   enrollButtonDisabled: {
     opacity: 0.6,
+  },
+  buttonPressed: {
+    opacity: 0.9,
   },
   enrollButtonText: {
     fontSize: theme.typography.body.fontSize,

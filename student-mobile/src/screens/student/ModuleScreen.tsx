@@ -116,10 +116,10 @@ export default function ModuleScreen({ navigation, route }: Props) {
         {lessons.length > 0 && (
           <View style={styles.lessonsSection}>
             <Text style={styles.sectionTitle}>{t('moduleLessonsTitle')}</Text>
-            {lessons.map((lesson: any, index: number) => (
+            {lessons.map((lesson: any) => (
               <LessonItem
                 key={lesson.id}
-                title={`${index + 1}. ${lesson.title}`}
+                title={lesson.title}
                 duration={lesson.duration}
                 completed={lesson.completed}
                 onPress={() =>

@@ -1,135 +1,90 @@
-# Tech E-Learn — Карта структури проекту
+# Tech E-Learn — Актуальна структура проекту
+
+Документ відображає поточний стан після чистки дубльованих модулів і розділення ролей.
+
+## Високорівнева схема
 
 ```mermaid
 graph TD
-    ROOT["📁 bp.nazarii.reshetar/\n────────────────────\npackage.json ⚠️ ROOT-ДУБЛІКАТ\ntsconfig.json ⚠️ ROOT-ДУБЛІКАТ\nSTART_ALL_COMPLETE.bat ✅\nSTART_ALL_COMPLETE.ps1 ✅\nREADME.md ✅"]
-
-    ROOT --> SERVER["📁 server/\n──────────\npackage.json ✅\nDockerfile ✅"]
-    ROOT --> STUDENT["📁 student-mobile/\n──────────────────\npackage.json ✅\nbabel.config.js ✅\nApp.tsx ✅ (entry)\nindex.js ✅\ntsconfig.json ✅"]
-    ROOT --> TEACHER["📁 teacher-web/\n────────────────\npackage.json ✅\nbabel.config.js ✅\nApp.tsx ✅ (entry)\nindex.html ✅\nindex.js ✅\ntsconfig.json ✅"]
-
-    SERVER --> SRV_SRC["📁 src/\n──────\nindex.js ✅ (807 рядків — всі маршрути)\ndb.js ✅ (720 рядків — всі запити до БД)"]
-
-    STUDENT --> ST_SRC["📁 src/"]
-    ST_SRC --> ST_APP["📁 app/\nApp.tsx ⚠️ ДУБЛІКАТ entry"]
-    ST_SRC --> ST_COMP["📁 components/ (16 файлів) 🔴 ДУБЛЬ з teacher"]
-    ST_SRC --> ST_FORMS["📁 components/forms/ (2 файли) 🔴 ДУБЛЬ з teacher"]
-    ST_SRC --> ST_NAV["📁 navigation/\nBottomTabs.tsx ✅"]
-    ST_SRC --> ST_SCR["📁 screens/student/ (11 екранів) ✅"]
-    ST_SRC --> ST_SVC["📁 services/\napi.ts ✅ (відрізняється від teacher)"]
-    ST_SRC --> ST_STORE["📁 store/\nAuthContext.tsx ✅\ncourses.ts ✅\nquizzes.ts ✅\ntokenStorage.ts ✅\nLanguageContext.tsx 🟡 ТІЛЬКИ ТУТА\nlanguageStorage.ts 🟡 ТІЛЬКИ ТУТА"]
-    ST_SRC --> ST_STYLES["📁 styles/ 🔴 ДУБЛЬ з teacher\ntheme.ts (різний)\nresponsive.ts (ідент.)\nThemeProvider.tsx (ідент.)"]
-    ST_SRC --> ST_TYPES["📁 types/ 🔴 ДУБЛЬ з teacher\nCourse.ts (ідент.)\nModule.ts (ідент.)\nQuiz.ts (різний)\nnavigation.ts (різний)"]
-    ST_SRC --> ST_UTILS["📁 utils/\nactionLogger.ts ✅"]
-    ST_SRC --> ST_WEB["📁 web/ ❌ ПОРОЖНЯ"]
-    ST_SRC --> ST_DATA["📁 data/ ❌ ПОРОЖНЯ"]
-
-    TEACHER --> TH_SRC["📁 src/"]
-    TH_SRC --> TH_COMP["📁 components/ (16 файлів) 🔴 ДУБЛЬ зі student"]
-    TH_SRC --> TH_FORMS["📁 components/forms/ (2 файли) 🔴 ДУБЛЬ зі student"]
-    TH_SRC --> TH_SCR["📁 screens/teacher/ (5 екранів) ✅"]
-    TH_SRC --> TH_SVC["📁 services/\napi.ts ✅ (відрізняється від student)"]
-    TH_SRC --> TH_STORE["📁 store/\nAuthContext.tsx ✅\ncourses.ts ✅\nquizzes.ts ✅\ntokenStorage.ts ✅"]
-    TH_SRC --> TH_STYLES["📁 styles/ 🔴 ДУБЛЬ зі student\ntheme.ts (різний)\nresponsive.ts (ідент.)\nThemeProvider.tsx (ідент.)"]
-    TH_SRC --> TH_TYPES["📁 types/ 🔴 ДУБЛЬ зі student\nCourse.ts (ідент.)\nModule.ts (ідент.)\nQuiz.ts (різний)\nnavigation.ts (різний)"]
-    TH_SRC --> TH_WEB["📁 web/teacher/ (АКТИВНА UI-система)"]
-    TH_WEB --> TH_WEB_COMP["📁 components/ (15 компонентів) ✅\nWebTeacherLayout.tsx ✅"]
-    TH_WEB --> TH_ADMIN["📁 admin/\nTeacherAdminScreen.tsx ✅\nLessonEditScreen.tsx ✅\ntheme.ts ⚠️ ДУБЛЬ styles/theme.ts"]
+    ROOT["bp.nazarii.reshetar/"]
+    ROOT --> SERVER["server/\nShared backend API"]
+    ROOT --> STUDENT["student-mobile/\nStudent mobile app"]
+    ROOT --> TEACHER["teacher-web/\nTeacher web app"]
+    ROOT --> SHARED_TYPES["shared-types/\nShared package placeholder"]
+    ROOT --> API_PLACEHOLDER["api-server/\nLegacy placeholder"]
 ```
 
----
+## Runtime модулі
 
-## Легенда
+1. server
+2. student-mobile
+3. teacher-web
 
-| Символ | Значення |
-|--------|----------|
-| ✅ | Файл/папка потрібна, все добре |
-| ⚠️ | Потенційна проблема / дублікат |
-| 🔴 | Масовий дубль між пакетами |
-| 🟡 | Є лише в одному пакеті (відсутня в іншому) |
-| ❌ | Порожня папка — можна видалити |
+## Нерuntime модулі
 
----
+1. api-server: заглушка, не використовується для запуску.
+2. shared-types: заготовка під спільні типи.
 
-## Зведений список проблем
+## Деталізація по пакетах
 
-### ❌ Порожні папки (можна видалити)
-| Папка | Статус |
-|---|---|
-| `student-mobile/src/web/` | 0 файлів |
-| `student-mobile/src/data/` | 0 файлів |
+### 1) server
 
----
+- src/index.js: Express API, auth, courses, lessons, quizzes, uploads.
+- src/db.js: SQL-запити та ініціалізація БД.
+- package.json: окремі скрипти запуску backend.
 
-### ⚠️ Дублікати на рівні кореня
-| Файл | Проблема |
-|---|---|
-| `package.json` (root) | Схожий на `student-mobile/package.json`, схоже не використовується |
-| `tsconfig.json` (root) | Дублює конфіги підпроектів |
+### 2) student-mobile
 
----
+- Призначення: тільки студентський мобільний застосунок.
+- Важливо: teacher-папки видалені зі student-mobile.
 
-### 🔴 Дублікати між `student-mobile` та `teacher-web`
+Поточна структура src:
+- app/
+- App.tsx
+- index.tsx
+- components/
+- navigation/
+- screens/student/
+- services/
+- store/
+- styles/
+- types/
+- utils/
+- web/ (порожня)
 
-**Повністю ідентичні файли (точні копії):**
-- `components/ContinueLearningCard.tsx`
-- `components/CourseCard.tsx`
-- `components/CourseForm.tsx`
-- `components/CourseHeader.tsx`
-- `components/CourseItem.tsx`
-- `components/FilterChip.tsx`
-- `components/ModuleCard.tsx`
-- `components/forms/CourseForm.tsx`
-- `components/forms/LessonForm.tsx`
-- `types/Course.ts`
-- `types/Module.ts`
-- `styles/responsive.ts`
-- `styles/ThemeProvider.tsx`
+### 3) teacher-web
 
-**Файли що розійшлися (однакова назва, різний вміст):**
-- `components/Buttons.tsx`
-- `components/CourseColumn.tsx`
-- `components/FullScreenTextEditor.tsx`
-- `components/HorizontalCourseCard.tsx`
-- `components/LessonItem.tsx`
-- `components/QuizPlayer.tsx`
-- `components/ScreenContainer.tsx`
-- `components/SearchInput.tsx`
-- `styles/theme.ts`
-- `types/Quiz.ts`
-- `types/navigation.ts`
-- `store/AuthContext.tsx`
-- `store/courses.ts`
-- `store/quizzes.ts`
-- `store/tokenStorage.ts`
+- Призначення: тільки teacher web.
 
----
+Поточна структура src:
+- components/
+- screens/teacher/
+- services/
+- store/
+- styles/
+- types/
+- web/teacher/
 
-### 🟡 Окремі спостереження
+## Правила ізоляції (чинні)
 
-| Проблема | Деталь |
-|---|---|
-| `student-mobile/src/app/App.tsx` | Дублює `student-mobile/App.tsx` — два entry point |
-| `teacher-web/src/web/teacher/admin/theme.ts` | Третя копія теми — вже є `teacher-web/src/styles/theme.ts` |
-| `LanguageContext` + `languageStorage` | Реалізовані тільки в student-mobile, teacher-web не має i18n |
-| `server/src/index.js` (807 рядків) | Всі маршрути в одному файлі — варто розбити на роутери |
-| `server/src/db.js` (720 рядків) | Всі запити в одному файлі — варто розбити по моделях |
-| `teacher-web/src/components/` | 16 компонентів скопійовано зі student — реальна UI в `teacher-web/src/web/teacher/components/`. Перша папка може бути мертвим кодом |
+1. У student-mobile немає screens/teacher і web/teacher.
+2. У teacher-web немає screens/student.
+3. Немає крос-імпортів між teacher-web і student-mobile.
+4. Один backend і одна база даних обслуговують обидва клієнти.
 
----
+## Що вже видалено
 
-## 💡 Рекомендована структура (рефакторинг)
+1. Видалено legacy дублікати apps/mobile і apps/websites.
+2. Видалено teacher-код із student-mobile.
 
-```
-bp.nazarii.reshetar/
-├── packages/
-│   ├── shared/          ← NEW: спільні types, styles, components
-│   │   ├── types/
-│   │   ├── styles/
-│   │   └── components/
-│   ├── student-mobile/  ← тільки студентський специфічний код
-│   └── teacher-web/     ← тільки teacher-специфічний код
-└── server/
-    ├── routes/          ← розбити index.js по роутерах
-    └── models/          ← розбити db.js по моделях
-```
+## Поточний технічний борг
+
+1. server/src/index.js і server/src/db.js великі за розміром, бажано розбити на модулі.
+2. student-mobile/src/web порожня, можна або використовувати, або видалити.
+3. Є потенційні дублікати компонентів між teacher-web/src/components і teacher-web/src/web/teacher/components, потрібен окремий аудит використання.
+
+## Цільова модель релізу
+
+1. Teacher: web deploy окремо.
+2. Student: mobile build (Expo/EAS) окремо.
+3. Backend: окремий deploy з однією спільною БД.

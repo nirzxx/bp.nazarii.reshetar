@@ -1,5 +1,6 @@
 import React from 'react';
 import { clearAuthTokens, login as apiLogin, refreshSession, register as apiRegister, setAuthFailureHandler, setAuthTokens, setAuthTokensListener, updateProfileFullName as apiUpdateProfileFullName } from 'src/services/api';
+import { getCurrentLanguage, getLocalizedText } from './LanguageContext';
 import { logFail, logSuccess } from 'src/utils/actionLogger';
 import { clearStoredAuthTokens, loadStoredAuthTokens, saveStoredAuthTokens } from './tokenStorage';
 
@@ -156,7 +157,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const data = await apiLogin(normalizedEmail, password, roleHint);
       if (!data?.role) {
         logFail('LOGIN');
-        throw new Error('Invalid credentials');
+        throw new Error(getLocalizedText(getCurrentLanguage(), 'authInvalidCredentials'));
       }
 
       setRole(data.role);
@@ -198,7 +199,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const updateFullName = async (fullName: string) => {
     if (!userId) {
-      throw new Error('You are not logged in');
+      throw new Error(getLocalizedText(getCurrentLanguage(), 'errorNotLoggedIn'));
     }
 
     const normalizedFullName = String(fullName || '').trim().replace(/\s+/g, ' ');

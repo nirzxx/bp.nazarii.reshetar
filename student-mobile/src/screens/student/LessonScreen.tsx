@@ -731,7 +731,7 @@ const styles = StyleSheet.create({
   },
   paragraph: {
     fontSize: theme.typography.body.fontSize,
-    color: theme.colors.textSecondary,
+    color: theme.colors.textPrimary,
     lineHeight: 24,
     marginBottom: theme.spacing.md,
   },
@@ -751,7 +751,7 @@ const styles = StyleSheet.create({
   listText: {
     flex: 1,
     fontSize: theme.typography.body.fontSize,
-    color: theme.colors.textSecondary,
+    color: theme.colors.textPrimary,
     lineHeight: 24,
   },
   codeSection: {

@@ -3,6 +3,15 @@ import { AppLanguage, getStoredLanguage, setStoredLanguage } from './languageSto
 
 type Dictionary = Record<string, string>;
 
+let currentLanguage: AppLanguage = 'uk';
+
+export const getCurrentLanguage = () => currentLanguage;
+
+export const getLocalizedText = (language: AppLanguage | null | undefined, key: string) => {
+  const resolvedLanguage = language && dictionaries[language] ? language : 'uk';
+  return dictionaries[resolvedLanguage][key] || dictionaries.uk[key] || key;
+};
+
 const dictionaries: Record<AppLanguage, Dictionary> = {
   uk: {
     profileSettings: 'Налаштування',
@@ -55,6 +64,7 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     authAlreadyHaveAccount: 'Вже маєте акаунт? Увійти',
     authNoAccount: 'Немає акаунта? Зареєструватися',
     authDemoAccounts: 'Демо-акаунти:',
+    authInvalidCredentials: 'Невірні дані для входу',
     studentOnlyTitle: 'Студентський застосунок',
     studentOnlySubtitle: 'Цей застосунок доступний лише для student-акаунтів.',
     profileUserFallback: 'Користувач',
@@ -69,6 +79,8 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     errorNewPasswordsMismatch: 'Нові паролі не збігаються',
     errorPasswordMustDiffer: 'Новий пароль має відрізнятися від поточного',
     errorNotLoggedIn: 'Ви не увійшли в систему',
+    apiRequestFailed: 'Запит не вдався',
+    apiUploadFailed: 'Не вдалося завантажити файл',
     profileFirstNameLabel: 'Імʼя',
     profileLastNameLabel: 'Прізвище',
     profileFirstNamePlaceholder: 'Введіть імʼя',
@@ -221,6 +233,7 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     authAlreadyHaveAccount: 'Už máte účet? Prihlásiť sa',
     authNoAccount: 'Nemáte účet? Registrovať sa',
     authDemoAccounts: 'Demo účty:',
+    authInvalidCredentials: 'Neplatné prihlasovacie údaje',
     studentOnlyTitle: 'Študentská aplikácia',
     studentOnlySubtitle: 'Táto aplikácia je dostupná len pre študentské účty.',
     profileUserFallback: 'Používateľ',
@@ -235,6 +248,8 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     errorNewPasswordsMismatch: 'Nové heslá sa nezhodujú',
     errorPasswordMustDiffer: 'Nové heslo sa musí líšiť od aktuálneho',
     errorNotLoggedIn: 'Nie ste prihlásený',
+    apiRequestFailed: 'Požiadavka zlyhala',
+    apiUploadFailed: 'Nahrávanie zlyhalo',
     profileFirstNameLabel: 'Meno',
     profileLastNameLabel: 'Priezvisko',
     profileFirstNamePlaceholder: 'Zadajte meno',
@@ -387,6 +402,7 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     authAlreadyHaveAccount: 'Already have an account? Login',
     authNoAccount: "Don't have an account? Register",
     authDemoAccounts: 'Demo accounts:',
+    authInvalidCredentials: 'Invalid credentials',
     studentOnlyTitle: 'Student App',
     studentOnlySubtitle: 'This app is available only for student accounts.',
     profileUserFallback: 'User',
@@ -401,6 +417,8 @@ const dictionaries: Record<AppLanguage, Dictionary> = {
     errorNewPasswordsMismatch: 'New passwords do not match',
     errorPasswordMustDiffer: 'New password must be different from current password',
     errorNotLoggedIn: 'You are not logged in',
+    apiRequestFailed: 'Request failed',
+    apiUploadFailed: 'Upload failed',
     profileFirstNameLabel: 'First name',
     profileLastNameLabel: 'Last name',
     profileFirstNamePlaceholder: 'Enter first name',
@@ -518,11 +536,15 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   React.useEffect(() => {
     (async () => {
       const stored = await getStoredLanguage();
-      if (stored) setLanguageState(stored);
+      if (stored) {
+        currentLanguage = stored;
+        setLanguageState(stored);
+      }
     })();
   }, []);
 
   const setLanguage = React.useCallback((next: AppLanguage) => {
+    currentLanguage = next;
     setLanguageState(next);
     setStoredLanguage(next).catch(() => {});
   }, []);

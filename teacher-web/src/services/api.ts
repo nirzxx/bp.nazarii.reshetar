@@ -184,7 +184,6 @@ export async function register(fullName: string, password: string, email: string
 }
 
 export const listCourses = () => apiJson<Course[]>('/courses');
-export const getCourses = listCourses; // Alias for student screens
 export const getCourse = (id: string | number) => apiJson<Course>(`/courses/${id}`);
 export const createCourse = (payload: CoursePayload) => apiJson<Course>('/courses', { method: 'POST' }, { ...payload, lessons: [] });
 export const updateCourse = (id: string | number, payload: Partial<CoursePayload>) => apiJson<Course>(`/courses/${id}`, { method: 'PATCH' }, payload);

@@ -8,6 +8,8 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
+    "boundaries:check": "powershell -ExecutionPolicy Bypass -File scripts/check-boundaries.ps1",
+    "quality:check": "powershell -ExecutionPolicy Bypass -File scripts/quality-check.ps1",
     "security:smoke": "powershell -ExecutionPolicy Bypass -File scripts/security-smoke.ps1"
   },
   "dependencies": {

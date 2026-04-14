@@ -6,7 +6,7 @@ import { useLanguage } from 'src/store/LanguageContext';
 import { theme } from 'src/styles/theme';
 import { useResponsive, getResponsiveContainerStyle, getTwoColumnLayoutStyle } from 'src/styles/responsive';
 
-const API_URL = 'http://localhost:4000';
+const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:4000';
 
 export default function CourseDetailScreen({ route, navigation }: any) {
   const { id } = route.params;

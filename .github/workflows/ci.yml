@@ -1,0 +1,61 @@
+name: Monorepo CI
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            student-mobile/package-lock.json
+            teacher-web/package-lock.json
+            server/package-lock.json
+
+      - name: Install root dependencies
+        run: npm ci
+
+      - name: Install student-mobile dependencies
+        working-directory: student-mobile
+        run: npm ci
+
+      - name: Install teacher-web dependencies
+        working-directory: teacher-web
+        run: npm ci
+
+      - name: Install server dependencies
+        working-directory: server
+        run: npm ci
+
+      - name: Check app boundaries
+        run: npm run boundaries:check
+
+      - name: Typecheck student-mobile
+        working-directory: student-mobile
+        run: npm run typecheck
+
+      - name: Typecheck teacher-web
+        working-directory: teacher-web
+        run: npm run typecheck
+
+      - name: Backend syntax check
+        working-directory: server
+        run: |
+          node --check ./src/index.js
+          node --check ./src/db.js
+          if [ -f ./src/auth.js ]; then node --check ./src/auth.js; fi
+          if [ -f ./src/apiResponse.js ]; then node --check ./src/apiResponse.js; fi

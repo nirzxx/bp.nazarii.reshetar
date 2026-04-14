@@ -1,7 +1,7 @@
 import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Platform } from 'react-native';
+import { View, Text, TextInput, Pressable, StyleSheet, Platform } from 'react-native';
 import { AuthProvider, useAuth } from 'src/store/AuthContext';
 import { LanguageProvider, useLanguage } from 'src/store/LanguageContext';
 import { ThemeProvider } from 'src/styles/ThemeProvider';
@@ -168,17 +168,12 @@ function StudentOnlyScreen() {
       <View style={styles.card}>
         <Text style={styles.title}>{t('studentOnlyTitle')}</Text>
         <Text style={styles.subtitle}>{t('studentOnlySubtitle')}</Text>
-        <TouchableOpacity style={styles.button} onPress={logout}>
+        <Pressable style={({ pressed }) => [styles.button, pressed && styles.buttonPressed]} onPress={logout}>
           <Text style={styles.buttonText}>{t('profileLogout')}</Text>
-        </TouchableOpacity>
+        </Pressable>
       </View>
     </View>
   );
-}
-
-// Validation helpers
-function validateLatinOnly(text: string): boolean {
-  return /^[a-zA-Z0-9_.-]+$/.test(text);
 }
 
 function validateEmail(email: string): boolean {
@@ -317,12 +312,14 @@ function LoginScreen() {
           onChangeText={setPassword}
           secureTextEntry
           style={styles.input}
+          onSubmitEditing={isRegistering ? handleRegister : handleLogin}
+          returnKeyType="go"
         />
 
         {error && <Text style={styles.error}>{error}</Text>}
 
-        <TouchableOpacity
-          style={[styles.button, loading && styles.buttonDisabled]}
+        <Pressable
+          style={({ pressed }) => [styles.button, loading && styles.buttonDisabled, pressed && !loading && styles.buttonPressed]}
           onPress={isRegistering ? handleRegister : handleLogin}
           disabled={loading}
         >
@@ -331,10 +328,10 @@ function LoginScreen() {
               ? (isRegistering ? t('authRegistering') : t('authLoggingIn'))
               : (isRegistering ? t('authRegister') : t('authLogin'))}
           </Text>
-        </TouchableOpacity>
+        </Pressable>
 
-        <TouchableOpacity
-          style={styles.switchButton}
+        <Pressable
+          style={({ pressed }) => [styles.switchButton, pressed && styles.switchButtonPressed]}
           onPress={() => {
             setIsRegistering(!isRegistering);
             setError(null);
@@ -346,7 +343,7 @@ function LoginScreen() {
           <Text style={styles.switchButtonText}>
             {isRegistering ? t('authAlreadyHaveAccount') : t('authNoAccount')}
           </Text>
-        </TouchableOpacity>
+        </Pressable>
 
         {!isRegistering && (
           <View style={styles.hint}>
@@ -410,6 +407,9 @@ const styles = StyleSheet.create({
   buttonDisabled: {
     backgroundColor: '#999',
   },
+  buttonPressed: {
+    opacity: 0.9,
+  },
   buttonText: {
     color: '#fff',
     fontSize: 16,
@@ -436,6 +436,9 @@ const styles = StyleSheet.create({
     marginTop: 16,
     padding: 8,
     alignItems: 'center',
+  },
+  switchButtonPressed: {
+    opacity: 0.8,
   },
   switchButtonText: {
     color: '#007AFF',

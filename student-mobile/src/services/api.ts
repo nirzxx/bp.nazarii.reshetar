@@ -1,6 +1,7 @@
 import { Course } from 'src/types/Course';
 import { Lesson } from 'src/types/Module';
 import { logFail, logSuccess } from 'src/utils/actionLogger';
+import { getCurrentLanguage, getLocalizedText } from 'src/store/LanguageContext';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:4000';
 let accessToken: string | null = null;
@@ -158,7 +159,7 @@ export async function apiJson<T>(path: string, options: RequestInit = {}, body?:
         authFailureHandler?.();
       }
       logFail(action);
-      throw new Error(message || `Request failed (${response.status})`);
+      throw new Error(message || `${getLocalizedText(getCurrentLanguage(), 'apiRequestFailed')} (${response.status})`);
     }
 
     const text = await response.text();
@@ -234,7 +235,7 @@ export async function uploadFile(file: File | Blob, fieldName = 'file') {
     if (!res.ok) {
       const message = await safeReadText(res);
       logFail('POST /upload');
-      throw new Error(message || 'Upload failed');
+      throw new Error(message || getLocalizedText(getCurrentLanguage(), 'apiUploadFailed'));
     }
     logSuccess('POST /upload');
     return (await res.json()) as UploadResult;

@@ -1,4 +1,5 @@
 import { Course } from 'src/types/Course';
+import { getCurrentLanguage, getLocalizedText } from './LanguageContext';
 import { logFail, logSuccess } from 'src/utils/actionLogger';
 
 export type Role = 'student' | 'teacher';
@@ -144,7 +145,7 @@ export const login = async (email: string, password: string) => {
     const res = await fetch(`${API_URL}/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password }) });
     if (!res.ok) {
       logFail('LOGIN');
-      throw new Error('Invalid credentials');
+      throw new Error(getLocalizedText(getCurrentLanguage(), 'authInvalidCredentials'));
     }
     const data = await res.json();
     setRole(data.role);

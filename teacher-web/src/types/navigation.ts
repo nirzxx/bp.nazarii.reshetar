@@ -3,7 +3,6 @@ import { RouteProp } from '@react-navigation/native';
 
 export type RootStackParamList = {
   Login: undefined;
-  StudentHome: undefined;
   CourseDetails: { courseId: string };
   Module: { courseId: string; moduleId: string };
   Lesson: { 
