@@ -7,6 +7,7 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
+    "build": "cd teacher-web && npm run build && cd .. && rm -rf dist && mv teacher-web/dist dist",
     "typecheck": "tsc --noEmit",
     "boundaries:check": "powershell -ExecutionPolicy Bypass -File scripts/check-boundaries.ps1",
     "quality:check": "powershell -ExecutionPolicy Bypass -File scripts/quality-check.ps1",
