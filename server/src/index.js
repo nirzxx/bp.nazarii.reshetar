@@ -11,6 +11,7 @@ import { createCoursesRouter } from './routes/courses.js';
 import { createAuthRouter } from './routes/auth.js';
 
 const app = express();
+const isProduction = String(process.env.NODE_ENV || '').toLowerCase() === 'production';
 const CORS_ORIGINS = String(process.env.CORS_ORIGINS || '')
   .split(',')
   .map((origin) => origin.trim())
@@ -33,7 +34,13 @@ app.use(cors({
   origin: (origin, callback) => {
     // Native mobile requests typically don't send Origin.
     if (!origin) return callback(null, true);
-    if (NORMALIZED_CORS_ORIGINS.length === 0) return callback(null, true);
+    if (NORMALIZED_CORS_ORIGINS.length === 0) {
+      if (isProduction) {
+        console.warn('Blocked by CORS: CORS_ORIGINS is empty in production');
+        return callback(null, false);
+      }
+      return callback(null, true);
+    }
     const normalizedOrigin = normalizeOrigin(origin);
     if (NORMALIZED_CORS_ORIGINS.includes(normalizedOrigin)) return callback(null, true);
     console.warn(`Blocked by CORS: ${origin}`);
