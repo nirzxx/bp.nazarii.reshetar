@@ -16,13 +16,28 @@ const CORS_ORIGINS = String(process.env.CORS_ORIGINS || '')
   .map((origin) => origin.trim())
   .filter(Boolean);
 
+function normalizeOrigin(value) {
+  const raw = String(value || '').trim().replace(/\/$/, '');
+  if (!raw) return '';
+  try {
+    const parsed = new URL(raw);
+    return `${parsed.protocol}//${parsed.host}`.toLowerCase();
+  } catch {
+    return raw.toLowerCase();
+  }
+}
+
+const NORMALIZED_CORS_ORIGINS = CORS_ORIGINS.map(normalizeOrigin);
+
 app.use(cors({
   origin: (origin, callback) => {
     // Native mobile requests typically don't send Origin.
     if (!origin) return callback(null, true);
-    if (CORS_ORIGINS.length === 0) return callback(null, true);
-    if (CORS_ORIGINS.includes(origin)) return callback(null, true);
-    return callback(new Error('Not allowed by CORS'));
+    if (NORMALIZED_CORS_ORIGINS.length === 0) return callback(null, true);
+    const normalizedOrigin = normalizeOrigin(origin);
+    if (NORMALIZED_CORS_ORIGINS.includes(normalizedOrigin)) return callback(null, true);
+    console.warn(`Blocked by CORS: ${origin}`);
+    return callback(null, false);
   },
   credentials: true,
 }));
