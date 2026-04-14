@@ -61,5 +61,55 @@ export function createUserRepository(pool) {
       );
       return rows[0];
     },
+
+    async createRefreshSession({ userId, tokenJti, tokenHash, expiresAt }) {
+      const { rows } = await pool.query(
+        `INSERT INTO refresh_sessions(user_id, token_jti, token_hash, expires_at)
+         VALUES($1, $2, $3, $4)
+         ON CONFLICT (token_jti) DO UPDATE
+         SET token_hash = EXCLUDED.token_hash,
+             expires_at = EXCLUDED.expires_at,
+             revoked_at = NULL,
+             replaced_by_jti = NULL
+         RETURNING *`,
+        [userId, tokenJti, tokenHash, expiresAt]
+      );
+      return rows[0];
+    },
+
+    async getActiveRefreshSessionByTokenHash(tokenHash) {
+      const { rows } = await pool.query(
+        `SELECT *
+         FROM refresh_sessions
+         WHERE token_hash=$1
+           AND revoked_at IS NULL
+           AND expires_at > NOW()
+         LIMIT 1`,
+        [tokenHash]
+      );
+      return rows[0];
+    },
+
+    async revokeRefreshSessionByTokenHash(tokenHash) {
+      const { rows } = await pool.query(
+        `UPDATE refresh_sessions
+         SET revoked_at = NOW()
+         WHERE token_hash=$1 AND revoked_at IS NULL
+         RETURNING *`,
+        [tokenHash]
+      );
+      return rows[0] || null;
+    },
+
+    async rotateRefreshSession({ oldTokenHash, newTokenJti, newTokenHash, newExpiresAt }) {
+      const revoked = await this.revokeRefreshSessionByTokenHash(oldTokenHash);
+      if (!revoked) return null;
+      return this.createRefreshSession({
+        userId: revoked.user_id,
+        tokenJti: newTokenJti,
+        tokenHash: newTokenHash,
+        expiresAt: newExpiresAt,
+      });
+    },
   };
 }

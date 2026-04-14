@@ -3,13 +3,73 @@ import { sendError } from '../apiResponse.js';
 import {
   authenticate,
   buildAuthPayload,
-  issuedRefreshTokens,
+  hashRefreshToken,
   mockUsers,
   parseAuthHeader,
   signAccessToken,
   signRefreshToken,
   verifyRefreshToken,
 } from '../auth.js';
+
+const REFRESH_COOKIE_NAME = String(process.env.JWT_REFRESH_COOKIE_NAME || 'refresh_token');
+const REFRESH_COOKIE_MAX_AGE_MS = Number(process.env.JWT_REFRESH_COOKIE_MAX_AGE_MS || 7 * 24 * 60 * 60 * 1000);
+
+function getRefreshCookieOptions() {
+  const isProduction = String(process.env.NODE_ENV || '').toLowerCase() === 'production';
+  return {
+    httpOnly: true,
+    secure: isProduction,
+    sameSite: isProduction ? 'none' : 'lax',
+    path: '/',
+    maxAge: REFRESH_COOKIE_MAX_AGE_MS,
+  };
+}
+
+function getCookieValue(req, name) {
+  const cookieHeader = String(req.headers.cookie || '');
+  if (!cookieHeader) return null;
+  const pairs = cookieHeader.split(';');
+  for (const pair of pairs) {
+    const [rawKey, ...valueParts] = pair.trim().split('=');
+    if (!rawKey || valueParts.length === 0) continue;
+    if (rawKey === name) {
+      return decodeURIComponent(valueParts.join('='));
+    }
+  }
+  return null;
+}
+
+function getRefreshTokenFromRequest(req) {
+  const fromBody = req.body?.refreshToken;
+  if (fromBody) return String(fromBody);
+  return getCookieValue(req, REFRESH_COOKIE_NAME);
+}
+
+function setRefreshCookie(res, refreshToken) {
+  res.cookie(REFRESH_COOKIE_NAME, refreshToken, getRefreshCookieOptions());
+}
+
+function clearRefreshCookie(res) {
+  res.clearCookie(REFRESH_COOKIE_NAME, {
+    ...getRefreshCookieOptions(),
+    maxAge: undefined,
+  });
+}
+
+async function saveRefreshSession(db, userId, refreshToken) {
+  const decoded = verifyRefreshToken(refreshToken);
+  if (!decoded?.jti || !decoded?.exp) {
+    throw new Error('Refresh token missing jti/exp claims');
+  }
+  const tokenHash = hashRefreshToken(refreshToken);
+  await db.createRefreshSession({
+    userId,
+    tokenJti: decoded.jti,
+    tokenHash,
+    expiresAt: new Date(decoded.exp * 1000),
+  });
+  return { decoded, tokenHash };
+}
 
 export function createAuthRouter(db) {
   const router = express.Router();
@@ -30,7 +90,8 @@ export function createAuthRouter(db) {
     });
     const accessToken = signAccessToken(tokenPayload);
     const refreshToken = signRefreshToken(tokenPayload);
-    issuedRefreshTokens.add(refreshToken);
+    await saveRefreshSession(db, tokenPayload.userId, refreshToken);
+    setRefreshCookie(res, refreshToken);
 
     console.log('✅ Login successful:', email);
     res.json({
@@ -44,17 +105,20 @@ export function createAuthRouter(db) {
   });
 
   router.post('/refresh', async (req, res) => {
-    const { refreshToken } = req.body || {};
+    const refreshToken = getRefreshTokenFromRequest(req);
     if (!refreshToken) {
       return sendError(res, 400, 'Refresh token required', 'REFRESH_TOKEN_REQUIRED');
     }
 
-    if (!issuedRefreshTokens.has(refreshToken)) {
-      return sendError(res, 401, 'Invalid refresh token', 'INVALID_REFRESH_TOKEN');
-    }
-
     try {
       const decoded = verifyRefreshToken(refreshToken);
+      const currentTokenHash = hashRefreshToken(refreshToken);
+      const session = await db.getActiveRefreshSessionByTokenHash(currentTokenHash);
+      if (!session) {
+        clearRefreshCookie(res);
+        return sendError(res, 401, 'Invalid refresh token', 'INVALID_REFRESH_TOKEN');
+      }
+
       const dbUser = decoded.userId ? await db.getUserById(decoded.userId) : null;
       if (!dbUser && !mockUsers[decoded.email]) {
         throw new Error('User not found');
@@ -67,10 +131,22 @@ export function createAuthRouter(db) {
       });
       const fullName = dbUser?.full_name || mockUsers[decoded.email]?.fullName || null;
 
-      issuedRefreshTokens.delete(refreshToken);
       const nextAccessToken = signAccessToken(payload);
       const nextRefreshToken = signRefreshToken(payload);
-      issuedRefreshTokens.add(nextRefreshToken);
+      const nextDecoded = verifyRefreshToken(nextRefreshToken);
+      const nextTokenHash = hashRefreshToken(nextRefreshToken);
+
+      const rotatedSession = await db.rotateRefreshSession({
+        oldTokenHash: currentTokenHash,
+        newTokenJti: nextDecoded.jti,
+        newTokenHash: nextTokenHash,
+        newExpiresAt: new Date(nextDecoded.exp * 1000),
+      });
+      if (!rotatedSession) {
+        clearRefreshCookie(res);
+        return sendError(res, 401, 'Invalid refresh token', 'INVALID_REFRESH_TOKEN');
+      }
+      setRefreshCookie(res, nextRefreshToken);
 
       return res.json({
         role: payload.role,
@@ -81,9 +157,19 @@ export function createAuthRouter(db) {
         refreshToken: nextRefreshToken,
       });
     } catch (_err) {
-      issuedRefreshTokens.delete(refreshToken);
+      await db.revokeRefreshSessionByTokenHash(hashRefreshToken(refreshToken));
+      clearRefreshCookie(res);
       return sendError(res, 401, 'Invalid refresh token', 'INVALID_REFRESH_TOKEN');
     }
+  });
+
+  router.post('/logout', async (req, res) => {
+    const refreshToken = getRefreshTokenFromRequest(req);
+    if (refreshToken) {
+      await db.revokeRefreshSessionByTokenHash(hashRefreshToken(refreshToken));
+    }
+    clearRefreshCookie(res);
+    return res.json({ success: true });
   });
 
   router.post('/change-password', async (req, res) => {

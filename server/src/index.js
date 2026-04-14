@@ -24,6 +24,7 @@ app.use(cors({
     if (CORS_ORIGINS.includes(origin)) return callback(null, true);
     return callback(new Error('Not allowed by CORS'));
   },
+  credentials: true,
 }));
 app.use(express.json({ charset: 'utf-8' }));
 app.use(express.text({ charset: 'utf-8' }));

@@ -1,4 +1,6 @@
 import jwt from 'jsonwebtoken';
+import { createHash } from 'crypto';
+import { randomUUID } from 'crypto';
 import { sendError } from './apiResponse.js';
 
 // DEMO users by email only
@@ -9,12 +11,56 @@ export const mockUsers = {
   'teacher2@techlearn.edu': { password: 'teacher123', role: 'teacher', fullName: 'Teacher Two' },
 };
 
-const ACCESS_TOKEN_SECRET = process.env.JWT_ACCESS_SECRET || 'tech-elearn-access-secret';
-const REFRESH_TOKEN_SECRET = process.env.JWT_REFRESH_SECRET || 'tech-elearn-refresh-secret';
+const NODE_ENV = String(process.env.NODE_ENV || 'development').toLowerCase();
+const IS_PRODUCTION = NODE_ENV === 'production';
+
+function resolveJwtSecret(envName, developmentFallback) {
+  const secret = String(process.env[envName] || '').trim();
+  if (secret) return secret;
+  if (IS_PRODUCTION) {
+    throw new Error(`${envName} must be set in production`);
+  }
+  return developmentFallback;
+}
+
+const ACCESS_TOKEN_SECRET = resolveJwtSecret('JWT_ACCESS_SECRET', 'tech-elearn-access-secret');
+const REFRESH_TOKEN_SECRET = resolveJwtSecret('JWT_REFRESH_SECRET', 'tech-elearn-refresh-secret');
 const ACCESS_TOKEN_TTL = process.env.JWT_ACCESS_TTL || '15m';
 const REFRESH_TOKEN_TTL = process.env.JWT_REFRESH_TTL || '7d';
+const JWT_ISSUER = String(process.env.JWT_ISSUER || 'tech-elearn-api').trim();
+const JWT_AUDIENCE = String(process.env.JWT_AUDIENCE || 'tech-elearn-clients').trim();
 
 export const issuedRefreshTokens = new Set();
+
+function signJwt(payload, { secret, ttl, tokenUse }) {
+  const subject = payload?.userId ? String(payload.userId) : String(payload?.email || 'anonymous');
+  return jwt.sign(
+    {
+      ...payload,
+      tokenUse,
+      ver: 1,
+    },
+    secret,
+    {
+      expiresIn: ttl,
+      issuer: JWT_ISSUER,
+      audience: JWT_AUDIENCE,
+      subject,
+      jwtid: randomUUID(),
+    },
+  );
+}
+
+function verifyJwt(token, { secret, tokenUse }) {
+  const decoded = jwt.verify(token, secret, {
+    issuer: JWT_ISSUER,
+    audience: JWT_AUDIENCE,
+  });
+  if (decoded?.tokenUse !== tokenUse) {
+    throw new Error(`Invalid token type. Expected ${tokenUse}`);
+  }
+  return decoded;
+}
 
 export function buildAuthPayload({ role, email, userId }) {
   return {
@@ -25,30 +71,49 @@ export function buildAuthPayload({ role, email, userId }) {
 }
 
 export function signAccessToken(payload) {
-  return jwt.sign(payload, ACCESS_TOKEN_SECRET, { expiresIn: ACCESS_TOKEN_TTL });
+  return signJwt(payload, {
+    secret: ACCESS_TOKEN_SECRET,
+    ttl: ACCESS_TOKEN_TTL,
+    tokenUse: 'access',
+  });
 }
 
 export function signRefreshToken(payload) {
-  return jwt.sign(payload, REFRESH_TOKEN_SECRET, { expiresIn: REFRESH_TOKEN_TTL });
+  return signJwt(payload, {
+    secret: REFRESH_TOKEN_SECRET,
+    ttl: REFRESH_TOKEN_TTL,
+    tokenUse: 'refresh',
+  });
 }
 
 export function verifyRefreshToken(token) {
-  return jwt.verify(token, REFRESH_TOKEN_SECRET);
+  return verifyJwt(token, {
+    secret: REFRESH_TOKEN_SECRET,
+    tokenUse: 'refresh',
+  });
+}
+
+export function verifyAccessToken(token) {
+  return verifyJwt(token, {
+    secret: ACCESS_TOKEN_SECRET,
+    tokenUse: 'access',
+  });
+}
+
+export function hashRefreshToken(token) {
+  return createHash('sha256').update(String(token || '')).digest('hex');
 }
 
 export function parseAuthHeader(req) {
   const header = req.headers.authorization || '';
   const match = header.match(/^Bearer\s+(.+)$/i);
   if (!match) {
-    console.log('❌ parseAuthHeader: No Bearer match');
     return null;
   }
   try {
-    const payload = jwt.verify(match[1], ACCESS_TOKEN_SECRET);
-    console.log('✅ parseAuthHeader: JWT verified:', payload);
+    const payload = verifyAccessToken(match[1]);
     return payload;
-  } catch (err) {
-    console.log('❌ parseAuthHeader: JWT verify failed:', err.message);
+  } catch (_err) {
     return null;
   }
 }

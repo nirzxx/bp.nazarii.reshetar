@@ -56,6 +56,19 @@ export async function initDb(pool) {
     );
   `);
 
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS refresh_sessions (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      token_jti TEXT NOT NULL UNIQUE,
+      token_hash TEXT NOT NULL UNIQUE,
+      expires_at TIMESTAMPTZ NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      revoked_at TIMESTAMPTZ,
+      replaced_by_jti TEXT
+    );
+  `);
+
   // Drop old username-based columns
   await pool.query('ALTER TABLE courses DROP COLUMN IF EXISTS teacher CASCADE');
   await pool.query('ALTER TABLE courses DROP COLUMN IF EXISTS teacher_username CASCADE');
@@ -144,5 +157,7 @@ export async function initDb(pool) {
   await pool.query('CREATE INDEX IF NOT EXISTS idx_lesson_completions_student_user_id ON lesson_completions(student_user_id)');
   await pool.query('CREATE INDEX IF NOT EXISTS idx_lesson_completions_lesson_id ON lesson_completions(lesson_id)');
   await pool.query('CREATE INDEX IF NOT EXISTS idx_quiz_attempts_student_user_id ON quiz_attempts(student_user_id)');
+  await pool.query('CREATE INDEX IF NOT EXISTS idx_refresh_sessions_user_id ON refresh_sessions(user_id)');
+  await pool.query('CREATE INDEX IF NOT EXISTS idx_refresh_sessions_expires_at ON refresh_sessions(expires_at)');
 
 }
