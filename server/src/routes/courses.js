@@ -201,6 +201,9 @@ export function createCoursesRouter(db) {
       return res.status(404).json({ error: 'Enrollment not found' });
     }
 
+    // Leaving a course must also remove stored password unlock access.
+    await db.revokeCourseAccessByUserId(Number(auth.userId), courseId);
+
     res.status(204).end();
   });
 

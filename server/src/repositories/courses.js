@@ -229,6 +229,14 @@ export function createCourseRepository(pool, users) {
       );
       return rows[0] || null;
     },
+    async revokeCourseAccessByUserId(userId, courseId) {
+      const normalizedUserId = Number(userId);
+      const normalizedCourseId = Number(courseId);
+      await pool.query(
+        'DELETE FROM course_unlocks WHERE student_user_id=$1 AND course_id=$2',
+        [normalizedUserId, normalizedCourseId]
+      );
+    },
     async hasCourseAccessByUserId(userId, courseId) {
       const normalizedUserId = Number(userId);
       const normalizedCourseId = Number(courseId);
