@@ -196,13 +196,12 @@ export function createCoursesRouter(db) {
       return res.status(404).json({ error: 'Not found' });
     }
 
-    const removed = await db.unenrollStudentByUserId(Number(auth.userId), courseId);
-    if (!removed) {
-      return res.status(404).json({ error: 'Enrollment not found' });
-    }
+    const normalizedUserId = Number(auth.userId);
 
-    // Leaving a course must also remove stored password unlock access.
-    await db.revokeCourseAccessByUserId(Number(auth.userId), courseId);
+    // Keep leave-course idempotent: even if enrollment row is already gone,
+    // still remove any stored password unlock for this user and course.
+    await db.unenrollStudentByUserId(normalizedUserId, courseId);
+    await db.revokeCourseAccessByUserId(normalizedUserId, courseId);
 
     res.status(204).end();
   });
