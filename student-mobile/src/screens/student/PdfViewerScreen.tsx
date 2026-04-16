@@ -1,15 +1,13 @@
 import React from 'react';
-import { ActivityIndicator, NativeModules, StyleSheet, Text, UIManager, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { WebView } from 'react-native-webview';
+import { Ionicons } from '@expo/vector-icons';
 import { theme } from 'src/styles/theme';
 import { useLanguage } from 'src/store/LanguageContext';
+import Pdf from 'react-native-pdf';
 
-let NativePdf: any = null;
-try {
-  NativePdf = require('react-native-pdf').default;
-} catch {
-  NativePdf = null;
-}
+// Safely import native PDF viewer
+const NativePdf = Pdf;
 
 export default function PdfViewerScreen({ route }: any) {
   const { url } = route.params || {};
@@ -79,18 +77,12 @@ export default function PdfViewerScreen({ route }: any) {
   }, [inputUrl]);
 
   const nativeViewManagerPresent = React.useMemo(() => {
-    try {
-      const hasPdfManager = Boolean((NativeModules as any)?.PdfManager);
-      const hasViewManager = Boolean((UIManager as any)?.getViewManagerConfig?.('RNPDFPdfView'));
-      return hasPdfManager || hasViewManager;
-    } catch {
-      return false;
-    }
+    return Boolean(NativePdf);
   }, []);
 
   const pdfViewMode = (process.env.EXPO_PUBLIC_PDF_VIEW_MODE || 'native').toLowerCase();
   const preferNative = pdfViewMode !== 'web';
-  const canUseNative = Boolean(NativePdf) && nativeViewManagerPresent;
+  const canUseNative = nativeViewManagerPresent;
   const shouldUseNative = preferNative && canUseNative && !forceWebFallback;
 
   if (!resolvedUrl) {
@@ -120,19 +112,28 @@ export default function PdfViewerScreen({ route }: any) {
               setCurrentPage(page || 1);
               setPageCount(pages || pageCount);
             }}
-            onError={() => {
+            onError={(error: any) => {
+              console.log('Native PDF Error:', error);
               setForceWebFallback(true);
             }}
           />
 
           {pageCount > 0 && (
             <View style={styles.pageBadge}>
-              <Text style={styles.pageBadgeText}>{currentPage}/{pageCount}</Text>
+              <Text style={styles.pageBadgeText}>
+                {currentPage}/{pageCount}
+              </Text>
             </View>
           )}
         </View>
       ) : (
         <View style={styles.viewerCard}>
+          {forceWebFallback && (
+            <View style={styles.fallbackBanner}>
+              <Ionicons name="information-circle" size={20} color={theme.colors.primary} />
+              <Text style={styles.fallbackText}>{t('pdfFallbackMode')}</Text>
+            </View>
+          )}
           <WebView
             source={{ uri: resolvedUrl }}
             originWhitelist={["*"]}
@@ -205,5 +206,20 @@ const styles = StyleSheet.create({
     fontSize: theme.typography.body.fontSize,
     color: theme.colors.error,
     textAlign: 'center',
+  },
+  fallbackBanner: {
+    backgroundColor: theme.colors.warning + '15',
+    borderBottomColor: theme.colors.warning,
+    borderBottomWidth: 1,
+    paddingHorizontal: theme.spacing.lg,
+    paddingVertical: theme.spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.md,
+  },
+  fallbackText: {
+    fontSize: theme.typography.caption.fontSize,
+    color: theme.colors.warning,
+    flex: 1,
   },
 });
