@@ -4,10 +4,13 @@ import { WebView } from 'react-native-webview';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from 'src/styles/theme';
 import { useLanguage } from 'src/store/LanguageContext';
-import Pdf from 'react-native-pdf';
 
-// Safely import native PDF viewer
-const NativePdf = Pdf;
+let Pdf: any = null;
+try {
+  Pdf = require('react-native-pdf').default;
+} catch (e) {
+  console.warn('react-native-pdf not available, will use WebView fallback');
+}
 
 export default function PdfViewerScreen({ route }: any) {
   const { url } = route.params || {};
@@ -77,13 +80,10 @@ export default function PdfViewerScreen({ route }: any) {
   }, [inputUrl]);
 
   const nativeViewManagerPresent = React.useMemo(() => {
-    return Boolean(NativePdf);
+    return Boolean(Pdf);
   }, []);
 
-  const pdfViewMode = (process.env.EXPO_PUBLIC_PDF_VIEW_MODE || 'native').toLowerCase();
-  const preferNative = pdfViewMode !== 'web';
-  const canUseNative = nativeViewManagerPresent;
-  const shouldUseNative = preferNative && canUseNative && !forceWebFallback;
+  const shouldUseNative = nativeViewManagerPresent && !forceWebFallback;
 
   if (!resolvedUrl) {
     return (
@@ -95,61 +95,64 @@ export default function PdfViewerScreen({ route }: any) {
 
   return (
     <View style={styles.container}>
-      {shouldUseNative ? (
-        <View style={styles.viewerCard}>
-          <NativePdf
-            source={{ uri: nativePdfUrl, cache: true }}
-            style={styles.nativePdf}
-            trustAllCerts={false}
-            enablePaging
-            horizontal={false}
-            enableRTL={false}
-            onLoadComplete={(pages: number) => {
-              setPageCount(pages || 0);
-              setCurrentPage(1);
-            }}
-            onPageChanged={(page: number, pages: number) => {
-              setCurrentPage(page || 1);
-              setPageCount(pages || pageCount);
-            }}
-            onError={(error: any) => {
-              console.log('Native PDF Error:', error);
-              setForceWebFallback(true);
-            }}
-          />
-
-          {pageCount > 0 && (
-            <View style={styles.pageBadge}>
-              <Text style={styles.pageBadgeText}>
-                {currentPage}/{pageCount}
-              </Text>
-            </View>
-          )}
-        </View>
-      ) : (
-        <View style={styles.viewerCard}>
-          {forceWebFallback && (
-            <View style={styles.fallbackBanner}>
-              <Ionicons name="information-circle" size={20} color={theme.colors.primary} />
-              <Text style={styles.fallbackText}>{t('pdfFallbackMode')}</Text>
-            </View>
-          )}
-          <WebView
-            source={{ uri: resolvedUrl }}
-            originWhitelist={["*"]}
-            startInLoadingState
-            javaScriptEnabled
-            domStorageEnabled
-            allowsInlineMediaPlayback
-            renderLoading={() => (
-              <View style={styles.loaderContainer}>
-                <ActivityIndicator size="large" color={theme.colors.primary} />
-                <Text style={styles.loaderText}>{t('pdfLoading')}</Text>
+      <View style={styles.viewerCard}>
+        {shouldUseNative && Pdf ? (
+          <>
+            <Pdf
+              source={{ uri: nativePdfUrl, cache: true }}
+              style={styles.pdf}
+              trustAllCerts={false}
+              enablePaging
+              horizontal={false}
+              enableRTL={false}
+              onLoadComplete={(pages: number) => {
+                setPageCount(pages || 0);
+                setCurrentPage(1);
+              }}
+              onPageChanged={(page: number, pages: number) => {
+                setCurrentPage(page || 1);
+                setPageCount(pages || pageCount);
+              }}
+              onError={(error: any) => {
+                console.log('Native PDF Error:', error);
+                setForceWebFallback(true);
+              }}
+            />
+            {pageCount > 0 && (
+              <View style={styles.pageBadge}>
+                <Text style={styles.pageBadgeText}>
+                  {currentPage}/{pageCount}
+                </Text>
               </View>
             )}
-          />
-        </View>
-      )}
+          </>
+        ) : (
+          <>
+            {forceWebFallback && (
+              <View style={styles.fallbackBanner}>
+                <Ionicons name="information-circle" size={20} color={theme.colors.primary} />
+                <Text style={styles.fallbackText}>{t('pdfFallbackMode')}</Text>
+              </View>
+            )}
+            <WebView
+              source={{ uri: resolvedUrl }}
+              originWhitelist={["*"]}
+              startInLoadingState
+              javaScriptEnabled
+              domStorageEnabled
+              allowsInlineMediaPlayback
+              scalesPageToFit
+              renderLoading={() => (
+                <View style={styles.loaderContainer}>
+                  <ActivityIndicator size="large" color={theme.colors.primary} />
+                  <Text style={styles.loaderText}>{t('pdfLoading')}</Text>
+                </View>
+              )}
+              style={styles.webview}
+            />
+          </>
+        )}
+      </View>
     </View>
   );
 }
@@ -170,6 +173,15 @@ const styles = StyleSheet.create({
   viewerCard: {
     flex: 1,
     overflow: 'hidden',
+    backgroundColor: theme.colors.surface,
+  },
+  pdf: {
+    flex: 1,
+    width: '100%',
+    backgroundColor: theme.colors.background,
+  },
+  webview: {
+    flex: 1,
     backgroundColor: theme.colors.surface,
   },
   nativePdf: {
