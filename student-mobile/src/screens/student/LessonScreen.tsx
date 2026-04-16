@@ -13,7 +13,7 @@ import {
 import { Image } from 'expo-image';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
-import { WebView } from 'react-native-webview';
+import NativePdfViewer, { toNativePdfUrl } from 'src/components/NativePdfViewer';
 import { theme } from 'src/styles/theme';
 import { getLesson } from 'src/services/api';
 import { getAttemptStatusByUserId, getQuiz } from 'src/store/quizzes';
@@ -57,21 +57,7 @@ export default function LessonScreen({ navigation, route }: Props) {
 
   const inlinePdfUrl = React.useMemo(() => {
     const input = (lesson?.attachment_url || '').trim();
-    if (!input) return '';
-
-    try {
-      const parsed = new URL(input);
-      const host = parsed.hostname.toLowerCase();
-      if (host.includes('drive.google.com')) {
-        const filePathMatch = parsed.pathname.match(/\/file\/d\/([^/]+)/);
-        const fileId = filePathMatch?.[1] || parsed.searchParams.get('id');
-        if (fileId) return `https://drive.google.com/file/d/${fileId}/preview`;
-      }
-
-      return `https://docs.google.com/gview?embedded=1&url=${encodeURIComponent(input)}&chrome=false`;
-    } catch {
-      return input;
-    }
+    return toNativePdfUrl(input);
   }, [lesson?.attachment_url]);
 
   const validQuizId = React.useMemo(() => getValidQuizId(lesson?.quizId), [getValidQuizId, lesson?.quizId]);
@@ -567,20 +553,7 @@ export default function LessonScreen({ navigation, route }: Props) {
       >
         {!!inlinePdfUrl && (
           <View style={styles.inlinePdfSection}>
-            <WebView
-              source={{ uri: inlinePdfUrl }}
-              style={styles.inlinePdfViewer}
-              originWhitelist={["*"]}
-              javaScriptEnabled
-              domStorageEnabled
-              startInLoadingState
-              renderLoading={() => (
-                <View style={styles.inlinePdfLoader}>
-                  <ActivityIndicator size="small" color={theme.colors.primary} />
-                  <Text style={styles.inlinePdfLoaderText}>{t('lessonPdfLoading')}</Text>
-                </View>
-              )}
-            />
+            <NativePdfViewer url={inlinePdfUrl} style={styles.inlinePdfViewer} showPageBadge={false} />
           </View>
         )}
 

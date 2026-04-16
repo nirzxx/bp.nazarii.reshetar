@@ -21,6 +21,10 @@ module.exports = {
     orientation: 'portrait',
     userInterfaceStyle: 'automatic',
     jsEngine: 'hermes',
+    updates: {
+      url: 'https://u.expo.dev/3eaa02be-1e04-4adc-8039-db3e6c60aff6'
+    },
+    runtimeVersion: '1.0.0',
     ios: {
       supportsTablet: true,
       bundleIdentifier: IOS_BUNDLE_ID,
@@ -35,7 +39,7 @@ module.exports = {
       appEnv: APP_ENV,
       apiUrl: API_URL,
       eas: {
-        projectId: process.env.EAS_PROJECT_ID || 'REPLACE_WITH_EAS_PROJECT_ID'
+        projectId: '3eaa02be-1e04-4adc-8039-db3e6c60aff6'
       }
     }
   }
