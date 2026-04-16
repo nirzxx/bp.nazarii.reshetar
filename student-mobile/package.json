@@ -22,6 +22,7 @@
     "expo": "~54.0.32",
     "expo-blur": "~15.0.8",
     "expo-document-picker": "^14.0.8",
+    "expo-image": "^55.0.8",
     "expo-secure-store": "^15.0.7",
     "react": "19.1.0",
     "react-dom": "19.1.0",

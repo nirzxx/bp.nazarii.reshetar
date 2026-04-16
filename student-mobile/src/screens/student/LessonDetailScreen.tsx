@@ -1,5 +1,6 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Linking, Image, Alert, Platform, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Linking, Alert, Platform, ActivityIndicator } from 'react-native';
+import { Image } from 'expo-image';
 import { QuizPlayer } from 'src/components/QuizPlayer';
 import { WebView } from 'react-native-webview';
 import { useLanguage } from 'src/store/LanguageContext';
@@ -243,7 +244,7 @@ export default function LessonDetailScreen({ route }: any) {
                   <Image 
                     source={{ uri: normalizeImageUrl(block.url) }}
                     style={styles.image}
-                    resizeMode="contain"
+                    contentFit="contain"
                   />
                   <TouchableOpacity
                     style={styles.linkButton}

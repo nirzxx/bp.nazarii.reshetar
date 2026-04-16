@@ -9,8 +9,8 @@ import {
   TouchableOpacity,
   NativeScrollEvent,
   NativeSyntheticEvent,
-  Image,
 } from 'react-native';
+import { Image } from 'expo-image';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { WebView } from 'react-native-webview';
@@ -458,9 +458,9 @@ export default function LessonScreen({ navigation, route }: Props) {
                   <Image
                     source={{ uri: imageUrl }}
                     style={styles.lessonImage}
-                    resizeMode="contain"
+                    contentFit="contain"
                     onError={(error) => {
-                      console.log('❌ Image load error:', error.nativeEvent.error);
+                      console.log('❌ Image load error:', error);
                       console.log('Failed URL:', imageUrl);
                     }}
                     onLoad={() => console.log('✅ Image loaded successfully')}
@@ -513,8 +513,8 @@ export default function LessonScreen({ navigation, route }: Props) {
             <Image
               source={{ uri: url }}
               style={styles.lessonImage}
-              resizeMode="contain"
-              onError={(error) => console.log('❌ Image load error:', error.nativeEvent.error)}
+              contentFit="contain"
+              onError={(error) => console.log('❌ Image load error:', error)}
               onLoad={() => console.log('✅ Image loaded:', url)}
             />
             {alt && <Text style={styles.imageCaption}>{alt}</Text>}
