@@ -19,6 +19,7 @@ import { getLesson } from 'src/services/api';
 import { getAttemptStatusByUserId, getQuiz } from 'src/store/quizzes';
 import { useAuth } from 'src/store/AuthContext';
 import { useLanguage } from 'src/store/LanguageContext';
+import { normalizeRemoteImageUrl } from 'src/utils/mediaUrl';
 import {
   LessonScreenNavigationProp,
   LessonScreenRouteProp,
@@ -41,6 +42,8 @@ export default function LessonScreen({ navigation, route }: Props) {
   const [error, setError] = React.useState<string | null>(null);
   const [quizPassedState, setQuizPassedState] = React.useState(Boolean(quizPassedFromRoute));
   const [hasQuizAvailable, setHasQuizAvailable] = React.useState(false);
+  const viewportHeightRef = React.useRef(0);
+  const contentHeightRef = React.useRef(0);
 
   const getValidQuizId = React.useCallback((value: unknown): string | null => {
     if (value === null || value === undefined) return null;
@@ -174,6 +177,15 @@ export default function LessonScreen({ navigation, route }: Props) {
     }
   };
 
+  const unlockQuizForShortContent = React.useCallback(() => {
+    if (!lesson || !hasCourseMaterials) return;
+    const viewportHeight = viewportHeightRef.current;
+    const contentHeight = contentHeightRef.current;
+    if (viewportHeight > 0 && contentHeight > 0 && contentHeight <= viewportHeight + 24) {
+      setContentViewed(true);
+    }
+  }, [hasCourseMaterials, lesson]);
+
   // If the content is short (<500 chars), allow the quiz immediately
   React.useEffect(() => {
     if (!lesson) return;
@@ -185,7 +197,8 @@ export default function LessonScreen({ navigation, route }: Props) {
     if (typeof lesson.content === 'string' && lesson.content.length < 500) {
       setContentViewed(true);
     }
-  }, [hasCourseMaterials, lesson]);
+    unlockQuizForShortContent();
+  }, [hasCourseMaterials, lesson, unlockQuizForShortContent]);
 
   const handleStartQuiz = () => {
     if (lesson && validQuizId) {
@@ -393,21 +406,6 @@ export default function LessonScreen({ navigation, route }: Props) {
     return { language, code };
   };
 
-  const normalizeImageUrl = (rawUrl?: string) => {
-    const input = (rawUrl || '').trim();
-    if (!input) return '';
-    try {
-      const parsed = new URL(input);
-      if (parsed.hostname.includes('google.') && parsed.pathname.includes('/imgres')) {
-        const imgUrl = parsed.searchParams.get('imgurl');
-        if (imgUrl) return decodeURIComponent(imgUrl);
-      }
-    } catch {
-      return input;
-    }
-    return input;
-  };
-
   const renderContent = () => {
     if (!lesson.content) {
       return null;
@@ -437,7 +435,7 @@ export default function LessonScreen({ navigation, route }: Props) {
                 </Text>
               );
             } else if (tile.type === 'image' && (tile.imageUrl || tile.url)) {
-              const imageUrl = normalizeImageUrl(tile.imageUrl || tile.url);
+              const imageUrl = normalizeRemoteImageUrl(tile.imageUrl || tile.url);
               console.log('🖼️ Rendering image tile:', imageUrl);
               return (
                 <View key={tile.id || index} style={styles.imageContainer}>
@@ -492,7 +490,7 @@ export default function LessonScreen({ navigation, route }: Props) {
       const imageMatch = trimmed.match(/!\[(.*?)\]\((.*?)\)/);
       if (imageMatch) {
         const alt = imageMatch[1];
-        const url = normalizeImageUrl(imageMatch[2]);
+        const url = normalizeRemoteImageUrl(imageMatch[2]);
         console.log('🖼️ Found image:', url);
         return (
           <View key={index} style={styles.imageContainer}>
@@ -549,6 +547,14 @@ export default function LessonScreen({ navigation, route }: Props) {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         onScroll={handleScroll}
+        onLayout={(event) => {
+          viewportHeightRef.current = event.nativeEvent.layout.height;
+          unlockQuizForShortContent();
+        }}
+        onContentSizeChange={(_width, height) => {
+          contentHeightRef.current = height;
+          unlockQuizForShortContent();
+        }}
         scrollEventThrottle={16}
       >
         {!!inlinePdfUrl && (

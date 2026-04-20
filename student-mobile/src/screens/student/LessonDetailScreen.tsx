@@ -4,6 +4,7 @@ import { Image } from 'expo-image';
 import { QuizPlayer } from 'src/components/QuizPlayer';
 import NativePdfViewer, { toNativePdfUrl } from 'src/components/NativePdfViewer';
 import { useLanguage } from 'src/store/LanguageContext';
+import { normalizeRemoteImageUrl } from 'src/utils/mediaUrl';
 
 const jsKeywords = new Set([
   'abstract', 'await', 'boolean', 'break', 'byte', 'case', 'catch', 'char', 'class', 'const',
@@ -28,21 +29,6 @@ export default function LessonDetailScreen({ route }: any) {
     const input = (lesson?.attachment_url || '').trim();
     return toNativePdfUrl(input);
   }, [lesson?.attachment_url]);
-
-  const normalizeImageUrl = (rawUrl?: string) => {
-    const input = (rawUrl || '').trim();
-    if (!input) return '';
-    try {
-      const parsed = new URL(input);
-      if (parsed.hostname.includes('google.') && parsed.pathname.includes('/imgres')) {
-        const imgUrl = parsed.searchParams.get('imgurl');
-        if (imgUrl) return decodeURIComponent(imgUrl);
-      }
-    } catch {
-      return input;
-    }
-    return input;
-  };
 
   const blocks = React.useMemo(() => {
     if (!lesson?.content) return [];
@@ -215,13 +201,13 @@ export default function LessonDetailScreen({ route }: any) {
               ) : block.type === 'image' && block.url ? (
                 <View style={styles.imageBlock}>
                   <Image 
-                    source={{ uri: normalizeImageUrl(block.url) }}
+                    source={{ uri: normalizeRemoteImageUrl(block.url) }}
                     style={styles.image}
                     contentFit="contain"
                   />
                   <TouchableOpacity
                     style={styles.linkButton}
-                    onPress={() => Linking.openURL(normalizeImageUrl(block.url))}
+                    onPress={() => Linking.openURL(normalizeRemoteImageUrl(block.url))}
                   >
                     <Text style={styles.linkText}>{t('lessonOpenFullSize')}</Text>
                   </TouchableOpacity>
