@@ -1,6 +1,7 @@
 import { Course } from 'src/types/Course';
 import { getCurrentLanguage, getLocalizedText } from './LanguageContext';
 import { logFail, logSuccess } from 'src/utils/actionLogger';
+import { getApiUrl } from 'src/services/api';
 
 export type Role = 'student' | 'teacher';
 
@@ -10,7 +11,7 @@ let role: Role = 'student';
 export const getRole = () => role;
 export const setRole = (r: Role) => (role = r);
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:4000';
+const API_URL = getApiUrl();
 
 export const listCourses = async () => {
   try {

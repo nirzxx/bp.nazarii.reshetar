@@ -274,6 +274,7 @@ function LoginScreen() {
           <>
             <TextInput
               placeholder={t('authFirstName')}
+              placeholderTextColor="#6B7280"
               value={firstName}
               onChangeText={handleNamePartChange(setFirstName)}
               style={styles.input}
@@ -281,6 +282,7 @@ function LoginScreen() {
             />
             <TextInput
               placeholder={t('authLastName')}
+              placeholderTextColor="#6B7280"
               value={lastName}
               onChangeText={handleNamePartChange(setLastName)}
               style={styles.input}
@@ -288,6 +290,7 @@ function LoginScreen() {
             />
             <TextInput
               placeholder={t('authEmail')}
+              placeholderTextColor="#6B7280"
               value={email}
               onChangeText={handleEmailChange}
               style={styles.input}
@@ -298,6 +301,7 @@ function LoginScreen() {
         ) : (
           <TextInput
             placeholder={t('authEmail')}
+            placeholderTextColor="#6B7280"
             value={email}
             onChangeText={handleEmailChange}
             style={styles.input}
@@ -308,6 +312,7 @@ function LoginScreen() {
 
         <TextInput
           placeholder={t('authPassword')}
+          placeholderTextColor="#6B7280"
           value={password}
           onChangeText={setPassword}
           secureTextEntry
@@ -392,6 +397,7 @@ const styles = StyleSheet.create({
   input: {
     borderWidth: 1,
     borderColor: '#ddd',
+    color: '#111827',
     borderRadius: 8,
     padding: 12,
     marginBottom: 16,

@@ -2,8 +2,22 @@ import { Course } from 'src/types/Course';
 import { Lesson } from 'src/types/Module';
 import { logFail, logSuccess } from 'src/utils/actionLogger';
 import { getCurrentLanguage, getLocalizedText } from 'src/store/LanguageContext';
+import Constants from 'expo-constants';
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:4000';
+const FALLBACK_API_URL = 'https://bp-nazarii-reshetar.onrender.com';
+
+function resolveApiUrl() {
+  const expoApiUrl = Constants.expoConfig?.extra?.apiUrl;
+  const manifestApiUrl = (Constants as any).manifest?.extra?.apiUrl;
+  return (
+    expoApiUrl ||
+    manifestApiUrl ||
+    process.env.EXPO_PUBLIC_API_URL ||
+    FALLBACK_API_URL
+  );
+}
+
+const API_URL = resolveApiUrl();
 let accessToken: string | null = null;
 let refreshToken: string | null = null;
 let refreshInFlight: Promise<RefreshResponse | null> | null = null;

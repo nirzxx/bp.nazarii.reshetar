@@ -1,16 +1,25 @@
 {
   "cli": {
-    "version": ">= 10.0.0"
+    "version": ">= 10.0.0",
+    "appVersionSource": "remote"
   },
   "build": {
     "development": {
       "developmentClient": true,
       "distribution": "internal",
-      "channel": "development"
+      "channel": "development",
+      "env": {
+        "APP_ENV": "development",
+        "EXPO_PUBLIC_API_URL": "https://bp-nazarii-reshetar.onrender.com"
+      }
     },
     "preview": {
       "distribution": "internal",
       "channel": "preview",
+      "env": {
+        "APP_ENV": "production",
+        "EXPO_PUBLIC_API_URL": "https://bp-nazarii-reshetar.onrender.com"
+      },
       "android": {
         "buildType": "apk"
       }
@@ -18,6 +27,10 @@
     "production": {
       "channel": "production",
       "autoIncrement": true,
+      "env": {
+        "APP_ENV": "production",
+        "EXPO_PUBLIC_API_URL": "https://bp-nazarii-reshetar.onrender.com"
+      },
       "android": {
         "buildType": "app-bundle"
       }

@@ -172,7 +172,8 @@ export async function apiJson<T>(path: string, options: RequestInit = {}, body?:
 }
 
 export async function login(email: string, password: string) {
-  return apiJson<LoginResponse>('/auth/login', { method: 'POST' }, { email, password });
+  // Teacher web must request teacher-role login for shared email accounts.
+  return apiJson<LoginResponse>('/auth/login', { method: 'POST' }, { email, password, role: 'teacher' });
 }
 
 export async function register(fullName: string, password: string, email: string, registrationCode: string) {

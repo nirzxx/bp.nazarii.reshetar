@@ -190,10 +190,6 @@ function LoginScreen({ route }: any) {
             {isRegistering ? 'Už máte účet? Prihláste sa' : 'Potrebujete učiteľský účet? Zaregistrujte sa pomocou kódu'}
           </Text>
         </TouchableOpacity>
-
-        <View style={styles.hint}>
-          <Text style={styles.hintText}>Demo účet: teacher1/teacher123</Text>
-        </View>
       </View>
     </View>
   );
@@ -265,13 +261,6 @@ const styles = StyleSheet.create({
   error: {
     color: '#D93025',
     marginBottom: 12,
-    textAlign: 'center',
-  },
-  hint: {
-    marginTop: 16,
-  },
-  hintText: {
-    color: '#666',
     textAlign: 'center',
   },
 });

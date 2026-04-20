@@ -122,6 +122,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!data?.role) {
       throw new Error('Invalid credentials');
     }
+    if (data.role !== 'teacher') {
+      throw new Error('This account is not a teacher account. Use teacher credentials or register with a teacher code.');
+    }
     setRole(data.role);
     setUserId(typeof data.userId === 'number' ? data.userId : null);
     setEmail(data.email || normalizedEmail || null);
@@ -144,7 +147,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const register = async (fullName: string, password: string, email: string, registrationCode: string) => {
-    await apiRegister(fullName, password, email, registrationCode);
+    const result = await apiRegister(fullName, password, email, registrationCode);
+    if (result?.role !== 'teacher') {
+      throw new Error('Registration created a student account. Please use a valid teacher registration code.');
+    }
     // After successful registration, user is automatically logged in via the login screen
   };
 
