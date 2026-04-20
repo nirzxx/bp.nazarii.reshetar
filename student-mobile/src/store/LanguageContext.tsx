@@ -3,13 +3,13 @@ import { AppLanguage, getStoredLanguage, setStoredLanguage } from './languageSto
 
 type Dictionary = Record<string, string>;
 
-let currentLanguage: AppLanguage = 'uk';
+let currentLanguage: AppLanguage = 'sk';
 
 export const getCurrentLanguage = () => currentLanguage;
 
 export const getLocalizedText = (language: AppLanguage | null | undefined, key: string) => {
-  const resolvedLanguage = language && dictionaries[language] ? language : 'uk';
-  return dictionaries[resolvedLanguage][key] || dictionaries.uk[key] || key;
+  const resolvedLanguage = language && dictionaries[language] ? language : 'sk';
+  return dictionaries[resolvedLanguage][key] || dictionaries.sk[key] || key;
 };
 
 const dictionaries: Record<AppLanguage, Dictionary> = {
@@ -534,14 +534,18 @@ type LanguageContextValue = {
 const LanguageContext = React.createContext<LanguageContextValue | null>(null);
 
 export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [language, setLanguageState] = React.useState<AppLanguage>('uk');
+  const [language, setLanguageState] = React.useState<AppLanguage>('sk');
 
   React.useEffect(() => {
     (async () => {
       const stored = await getStoredLanguage();
-      if (stored) {
-        currentLanguage = stored;
-        setLanguageState(stored);
+      const normalized = stored === 'uk' ? 'sk' : stored;
+      if (normalized) {
+        currentLanguage = normalized;
+        setLanguageState(normalized);
+        if (stored === 'uk') {
+          setStoredLanguage('sk').catch(() => {});
+        }
       }
     })();
   }, []);

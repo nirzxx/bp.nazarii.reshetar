@@ -15,7 +15,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import NativePdfViewer, { toNativePdfUrl } from 'src/components/NativePdfViewer';
 import { theme } from 'src/styles/theme';
-import { getLesson } from 'src/services/api';
+import { getApiUrl, getLesson } from 'src/services/api';
 import { getAttemptStatusByUserId, getQuiz } from 'src/store/quizzes';
 import { useAuth } from 'src/store/AuthContext';
 import { useLanguage } from 'src/store/LanguageContext';
@@ -63,7 +63,31 @@ export default function LessonScreen({ navigation, route }: Props) {
     return toNativePdfUrl(input);
   }, [lesson?.attachment_url]);
 
-  const validQuizId = React.useMemo(() => getValidQuizId(lesson?.quizId), [getValidQuizId, lesson?.quizId]);
+  const apiBaseUrl = React.useMemo(() => getApiUrl(), []);
+
+  const extractQuizIdFromContent = React.useCallback((rawContent: unknown): string | null => {
+    if (!rawContent) return null;
+    try {
+      const parsed = typeof rawContent === 'string' ? JSON.parse(rawContent) : rawContent;
+      if (!Array.isArray(parsed)) return null;
+      for (const tile of parsed) {
+        if (!tile || typeof tile !== 'object') continue;
+        const tileType = String((tile as any).type || '').toLowerCase();
+        if (tileType !== 'quiz') continue;
+        const id = getValidQuizId((tile as any).quizId ?? (tile as any).quiz_id ?? (tile as any).id);
+        if (id) return id;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  }, [getValidQuizId]);
+
+  const validQuizId = React.useMemo(() => {
+    const directQuizId = getValidQuizId(lesson?.quizId);
+    if (directQuizId) return directQuizId;
+    return extractQuizIdFromContent(lesson?.content);
+  }, [extractQuizIdFromContent, getValidQuizId, lesson?.content, lesson?.quizId]);
   const hasQuiz = hasQuizAvailable && Boolean(validQuizId);
 
   const hasCourseMaterials = React.useMemo(() => {
@@ -117,7 +141,7 @@ export default function LessonScreen({ navigation, route }: Props) {
       console.log('🎯 Lesson quizId:', data?.quizId);
       setLesson(data);
 
-      const quizId = getValidQuizId(data?.quizId);
+      const quizId = getValidQuizId(data?.quizId) || extractQuizIdFromContent(data?.content);
       if (quizId && userId) {
         const numericQuizId = Number(quizId);
         if (Number.isFinite(numericQuizId) && numericQuizId > 0) {
@@ -144,7 +168,7 @@ export default function LessonScreen({ navigation, route }: Props) {
     } finally {
       setLoading(false);
     }
-  }, [getValidQuizId, lessonId, t, userId]);
+  }, [extractQuizIdFromContent, getValidQuizId, lessonId, t, userId]);
 
   useFocusEffect(
     React.useCallback(() => {
@@ -435,7 +459,7 @@ export default function LessonScreen({ navigation, route }: Props) {
                 </Text>
               );
             } else if (tile.type === 'image' && (tile.imageUrl || tile.url)) {
-              const imageUrl = normalizeRemoteImageUrl(tile.imageUrl || tile.url);
+              const imageUrl = normalizeRemoteImageUrl(tile.imageUrl || tile.url, apiBaseUrl);
               console.log('🖼️ Rendering image tile:', imageUrl);
               return (
                 <View key={tile.id || index} style={styles.imageContainer}>
@@ -490,7 +514,7 @@ export default function LessonScreen({ navigation, route }: Props) {
       const imageMatch = trimmed.match(/!\[(.*?)\]\((.*?)\)/);
       if (imageMatch) {
         const alt = imageMatch[1];
-        const url = normalizeRemoteImageUrl(imageMatch[2]);
+        const url = normalizeRemoteImageUrl(imageMatch[2], apiBaseUrl);
         console.log('🖼️ Found image:', url);
         return (
           <View key={index} style={styles.imageContainer}>

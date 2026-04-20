@@ -28,11 +28,26 @@ function isPrivateOrLocalHostname(hostname: string): boolean {
   return false;
 }
 
-export function normalizeRemoteImageUrl(rawUrl?: string): string {
+export function normalizeRemoteImageUrl(rawUrl?: string, apiBaseUrl?: string): string {
+  return normalizeRemoteImageUrlWithBase(rawUrl, apiBaseUrl);
+}
+
+export function normalizeRemoteImageUrlWithBase(rawUrl?: string, apiBaseUrl?: string): string {
   const input = String(rawUrl || '').trim();
   if (!input) return '';
 
   const withScheme = input.startsWith('//') ? `https:${input}` : input;
+
+  if (withScheme.startsWith('/')) {
+    try {
+      if (apiBaseUrl) {
+        const base = new URL(apiBaseUrl);
+        return new URL(withScheme, base.origin).toString();
+      }
+    } catch {
+      return withScheme;
+    }
+  }
 
   const tryParse = (value: string): URL | null => {
     try {
@@ -52,7 +67,7 @@ export function normalizeRemoteImageUrl(rawUrl?: string): string {
   if (parsed.hostname.includes('google.') && parsed.pathname.includes('/imgres')) {
     const imgUrl = parsed.searchParams.get('imgurl');
     if (imgUrl) {
-      return normalizeRemoteImageUrl(decodeURIComponent(imgUrl));
+      return normalizeRemoteImageUrlWithBase(decodeURIComponent(imgUrl), apiBaseUrl);
     }
   }
 
@@ -63,6 +78,15 @@ export function normalizeRemoteImageUrl(rawUrl?: string): string {
 
   if (parsed.protocol === 'http:' && !isPrivateOrLocalHostname(parsed.hostname)) {
     parsed.protocol = 'https:';
+  }
+
+  if (isPrivateOrLocalHostname(parsed.hostname) && apiBaseUrl) {
+    try {
+      const base = new URL(apiBaseUrl);
+      return new URL(parsed.pathname + parsed.search + parsed.hash, base.origin).toString();
+    } catch {
+      return parsed.toString();
+    }
   }
 
   return parsed.toString();

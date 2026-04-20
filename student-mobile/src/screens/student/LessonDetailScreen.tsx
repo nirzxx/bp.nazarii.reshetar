@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Linking, Alert, P
 import { Image } from 'expo-image';
 import { QuizPlayer } from 'src/components/QuizPlayer';
 import NativePdfViewer, { toNativePdfUrl } from 'src/components/NativePdfViewer';
+import { getApiUrl } from 'src/services/api';
 import { useLanguage } from 'src/store/LanguageContext';
 import { normalizeRemoteImageUrl } from 'src/utils/mediaUrl';
 
@@ -24,6 +25,7 @@ type CodeToken = { value: string; type: CodeTokenType };
 export default function LessonDetailScreen({ route }: any) {
   const { lesson } = route.params || {};
   const { t } = useLanguage();
+  const apiBaseUrl = React.useMemo(() => getApiUrl(), []);
 
   const inlinePdfUrl = React.useMemo(() => {
     const input = (lesson?.attachment_url || '').trim();
@@ -201,13 +203,13 @@ export default function LessonDetailScreen({ route }: any) {
               ) : block.type === 'image' && block.url ? (
                 <View style={styles.imageBlock}>
                   <Image 
-                    source={{ uri: normalizeRemoteImageUrl(block.url) }}
+                    source={{ uri: normalizeRemoteImageUrl(block.url, apiBaseUrl) }}
                     style={styles.image}
                     contentFit="contain"
                   />
                   <TouchableOpacity
                     style={styles.linkButton}
-                    onPress={() => Linking.openURL(normalizeRemoteImageUrl(block.url))}
+                    onPress={() => Linking.openURL(normalizeRemoteImageUrl(block.url, apiBaseUrl))}
                   >
                     <Text style={styles.linkText}>{t('lessonOpenFullSize')}</Text>
                   </TouchableOpacity>
