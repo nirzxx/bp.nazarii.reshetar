@@ -604,10 +604,9 @@ export default function LessonScreen({ navigation, route }: Props) {
           <>
             {!quizPassedState ? (
               <TouchableOpacity 
-                style={[styles.quizButton, !contentViewed && styles.disabledButton]}
+                style={styles.quizButton}
                 onPress={handleStartQuiz}
-                activeOpacity={contentViewed ? 0.8 : 0.5}
-                disabled={!contentViewed}
+                activeOpacity={0.8}
               >
                 <Text style={styles.quizButtonText}>{t('lessonTakeQuiz')}</Text>
               </TouchableOpacity>
@@ -618,9 +617,7 @@ export default function LessonScreen({ navigation, route }: Props) {
               </View>
             )}
             
-            {!contentViewed && (
-              <Text style={styles.scrollHint}>{t('lessonScrollUnlockQuiz')}</Text>
-            )}
+            {!contentViewed && <Text style={styles.scrollHint}>{t('lessonScrollHintLegacy')}</Text>}
           </>
         )}
       </ScrollView>
