@@ -58,7 +58,7 @@ export default function CoursesScreen({ navigation }: any) {
         id: String(c.id),
         title: c.title,
         description: c.description,
-        progress: 0,
+        progress: Number(c.progress ?? 0),
         teacher: c.teacher || t('teacherDefault'),
         lessonsCount: Number(c.lessons_count ?? c.lessons?.length ?? 0),
       }));
