@@ -142,24 +142,36 @@ export default function LessonScreen({ navigation, route }: Props) {
       setLesson(data);
 
       const quizId = getValidQuizId(data?.quizId) || extractQuizIdFromContent(data?.content);
-      if (quizId && userId) {
-        const numericQuizId = Number(quizId);
-        if (Number.isFinite(numericQuizId) && numericQuizId > 0) {
-          try {
-            await getQuiz(quizId);
-            setHasQuizAvailable(true);
-            const attemptStatus = await getAttemptStatusByUserId(numericQuizId, userId);
-            setQuizPassedState(Boolean(attemptStatus.completed && attemptStatus.passed));
-          } catch {
-            setHasQuizAvailable(false);
-            setQuizPassedState(false);
-          }
-        } else {
-          setHasQuizAvailable(false);
-          setQuizPassedState(false);
-        }
-      } else {
+      if (!quizId) {
         setHasQuizAvailable(false);
+        setQuizPassedState(false);
+        return;
+      }
+
+      // Keep the quiz CTA visible when an id exists even if prefetch/status checks fail.
+      setHasQuizAvailable(true);
+
+      try {
+        await getQuiz(quizId);
+      } catch {
+        // Prefetch failure should not hide the quiz button.
+      }
+
+      if (!userId) {
+        setQuizPassedState(false);
+        return;
+      }
+
+      const numericQuizId = Number(quizId);
+      if (!Number.isFinite(numericQuizId) || numericQuizId <= 0) {
+        setQuizPassedState(false);
+        return;
+      }
+
+      try {
+        const attemptStatus = await getAttemptStatusByUserId(numericQuizId, userId);
+        setQuizPassedState(Boolean(attemptStatus.completed && attemptStatus.passed));
+      } catch {
         setQuizPassedState(false);
       }
     } catch (err) {

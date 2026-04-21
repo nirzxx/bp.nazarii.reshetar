@@ -42,6 +42,14 @@ export default function LessonDetailScreen({ route }: any) {
     }
   }, [lesson?.content]);
 
+  const getQuizId = React.useCallback((block: any): string | null => {
+    const raw = block?.quizId ?? block?.quiz_id ?? block?.quiz?.id ?? null;
+    if (raw === null || raw === undefined) return null;
+    const normalized = String(raw).trim();
+    if (!normalized) return null;
+    return normalized;
+  }, []);
+
   const tokenizeJsLine = (line: string): CodeToken[] => {
     const tokens: CodeToken[] = [];
     let index = 0;
@@ -214,10 +222,10 @@ export default function LessonDetailScreen({ route }: any) {
                     <Text style={styles.linkText}>{t('lessonOpenFullSize')}</Text>
                   </TouchableOpacity>
                 </View>
-              ) : block.type === 'quiz' && block.quizId ? (
+              ) : block.type === 'quiz' && getQuizId(block) ? (
                 <View style={styles.quizBlock}>
                   <QuizPlayer 
-                    quizId={block.quizId} 
+                    quizId={getQuizId(block) as string}
                     onSubmitted={({ score, total }) => {
                       const message = t('lessonQuizResultScoreTemplate')
                         .replace('{score}', String(score))
