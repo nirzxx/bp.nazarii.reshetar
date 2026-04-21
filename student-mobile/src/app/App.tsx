@@ -350,12 +350,6 @@ function LoginScreen() {
           </Text>
         </Pressable>
 
-        {!isRegistering && (
-          <View style={styles.hint}>
-            <Text style={styles.hintText}>{t('authDemoAccounts')}</Text>
-            <Text style={styles.hintText}>student1@techlearn.edu/student123</Text>
-          </View>
-        )}
       </View>
     </View>
   );
