@@ -80,7 +80,23 @@ export function createQuizzesRouter(db) {
     if (!auth) return;
     const { answers } = req.body;
     const result = await db.submitAttempt(req.params.id, Number(auth.userId), answers || []);
+    if (result?.alreadyCompleted) {
+      return res.status(409).json({ error: 'already completed' });
+    }
     res.status(201).json(result);
+  });
+
+  router.get('/quizzes/:id/attempts/user/:userId', async (req, res) => {
+    const auth = requireAuth(req, res);
+    if (!auth) return;
+
+    const requestedUserId = Number(req.params.userId);
+    if (!Number.isFinite(requestedUserId) || requestedUserId !== Number(auth.userId)) {
+      return res.status(403).json({ error: 'Forbidden' });
+    }
+
+    const status = await db.getAttemptStatus(req.params.id, requestedUserId);
+    res.json(status);
   });
 
   router.post('/quizzes/:id/questions', async (req, res) => {

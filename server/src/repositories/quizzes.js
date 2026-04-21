@@ -154,13 +154,73 @@ export function createQuizRepository(pool) {
     async deleteTile(id) {
       await pool.query('DELETE FROM quiz_tiles WHERE id=$1', [id]);
     },
+    async getAttemptStatus(quizId, studentUserId) {
+      const { rows: totalRows } = await pool.query(
+        'SELECT COUNT(*)::int AS cnt FROM questions WHERE quiz_id=$1',
+        [quizId]
+      );
+      const total = totalRows[0]?.cnt || 0;
+
+      const { rows } = await pool.query(
+        `SELECT id, score
+           FROM quiz_attempts
+          WHERE quiz_id=$1 AND student_user_id=$2
+          ORDER BY finished_at DESC NULLS LAST, id DESC
+          LIMIT 1`,
+        [quizId, studentUserId]
+      );
+
+      if (!rows.length) {
+        return { completed: false };
+      }
+
+      const score = Number(rows[0].score || 0);
+      const percentage = total > 0 ? Math.round((score / total) * 100) : 0;
+      return {
+        completed: true,
+        attemptId: rows[0].id,
+        score,
+        total,
+        percentage,
+        passed: percentage >= 70,
+      };
+    },
     async submitAttempt(quizId, studentUserId, answers) {
+      const existing = await this.getAttemptStatus(quizId, studentUserId);
+      if (existing.completed) {
+        return {
+          attemptId: existing.attemptId,
+          score: existing.score || 0,
+          total: existing.total || 0,
+          alreadyCompleted: true,
+        };
+      }
+
       const { rows: attemptRows } = await pool.query(
         'INSERT INTO quiz_attempts(quiz_id, student_user_id, started_at, finished_at) VALUES($1,$2,NOW(),NOW()) RETURNING *',
         [quizId, studentUserId]
       );
       const attempt = attemptRows[0];
-      let correct = 0;
+
+      const { rows: qaRows } = await pool.query(
+        `SELECT q.id AS question_id, a.id AS answer_id, a.is_correct
+           FROM questions q
+      LEFT JOIN answers a ON a.question_id = q.id
+          WHERE q.quiz_id = $1`,
+        [quizId]
+      );
+
+      const correctByQuestion = new Map();
+      for (const row of qaRows) {
+        if (!correctByQuestion.has(row.question_id)) {
+          correctByQuestion.set(row.question_id, new Set());
+        }
+        if (row.answer_id && row.is_correct) {
+          correctByQuestion.get(row.question_id).add(row.answer_id);
+        }
+      }
+
+      const selectedByQuestion = new Map();
 
       for (const answer of answers || []) {
         const { questionId, answerId } = answer;
@@ -169,9 +229,22 @@ export function createQuizRepository(pool) {
           [attempt.id, questionId, answerId || null]
         );
 
+        if (!selectedByQuestion.has(questionId)) {
+          selectedByQuestion.set(questionId, new Set());
+        }
         if (answerId) {
-          const { rows } = await pool.query('SELECT is_correct FROM answers WHERE id=$1', [answerId]);
-          if (rows[0]?.is_correct) correct += 1;
+          selectedByQuestion.get(questionId).add(answerId);
+        }
+      }
+
+      let correct = 0;
+      for (const [questionId, correctSet] of correctByQuestion.entries()) {
+        const selectedSet = selectedByQuestion.get(questionId) || new Set();
+        if (
+          selectedSet.size === correctSet.size &&
+          Array.from(correctSet).every((id) => selectedSet.has(id))
+        ) {
+          correct += 1;
         }
       }
 
