@@ -10,19 +10,20 @@
     "web": "expo start --web",
     "build:web": "expo export --platform web",
     "typecheck": "tsc --noEmit",
-    "build:android:preview": "eas build --platform android --profile preview",
-    "build:ios:preview": "eas build --platform ios --profile preview",
-    "build:android:production": "eas build --platform android --profile production",
-    "build:ios:production": "eas build --platform ios --profile production"
+    "validate:mobile": "npm run typecheck && npx expo-doctor",
+    "build:android:preview": "npm run validate:mobile && eas build --platform android --profile preview",
+    "build:ios:preview": "npm run validate:mobile && eas build --platform ios --profile preview",
+    "build:android:production": "npm run validate:mobile && eas build --platform android --profile production",
+    "build:ios:production": "npm run validate:mobile && eas build --platform ios --profile production"
   },
   "dependencies": {
     "@react-navigation/bottom-tabs": "^6.6.1",
     "@react-navigation/native": "^6.1.17",
     "@react-navigation/native-stack": "^6.9.26",
-    "expo": "~54.0.32",
+    "expo": "~54.0.33",
     "expo-blur": "~15.0.8",
     "expo-document-picker": "^14.0.8",
-    "expo-image": "^55.0.8",
+    "expo-image": "~3.0.11",
     "expo-secure-store": "^15.0.7",
     "expo-updates": "~29.0.16",
     "react": "19.1.0",
@@ -36,8 +37,12 @@
   },
   "devDependencies": {
     "@types/react": "~19.1.10",
-    "@types/react-native": "^0.73.0",
     "babel-plugin-module-resolver": "^5.0.2",
     "typescript": "^5.6.3"
+  },
+  "expo": {
+    "install": {
+      "exclude": ["native-config-sync"]
+    }
   }
 }

@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Linking, Alert, Platform, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Linking, Alert, Platform } from 'react-native';
 import { Image } from 'expo-image';
 import { QuizPlayer } from 'src/components/QuizPlayer';
 import NativePdfViewer, { toNativePdfUrl } from 'src/components/NativePdfViewer';
@@ -42,11 +42,11 @@ export default function LessonDetailScreen({ route }: any) {
     }
   }, [lesson?.content]);
 
-  const getQuizId = React.useCallback((block: any): string | null => {
+  const getQuizId = React.useCallback((block: any): number | null => {
     const raw = block?.quizId ?? block?.quiz_id ?? block?.quiz?.id ?? null;
     if (raw === null || raw === undefined) return null;
-    const normalized = String(raw).trim();
-    if (!normalized) return null;
+    const normalized = Number(raw);
+    if (!Number.isFinite(normalized) || normalized <= 0) return null;
     return normalized;
   }, []);
 
@@ -225,7 +225,7 @@ export default function LessonDetailScreen({ route }: any) {
               ) : block.type === 'quiz' && getQuizId(block) ? (
                 <View style={styles.quizBlock}>
                   <QuizPlayer 
-                    quizId={getQuizId(block) as string}
+                    quizId={getQuizId(block) as number}
                     onSubmitted={({ score, total }) => {
                       const message = t('lessonQuizResultScoreTemplate')
                         .replace('{score}', String(score))

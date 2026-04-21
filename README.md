@@ -1,4 +1,4 @@
-# Tech E-Learn Monorepo
+++# Tech E-Learn Monorepo
 
 This repository contains one backend and two separate client applications with strict role boundaries:
 
@@ -164,7 +164,7 @@ npm run quality:check
 
 This command executes:
 1. boundary validation between teacher and student apps,
-2. TypeScript typecheck for student-mobile,
+2. student-mobile validation (TypeScript typecheck + Expo doctor),
 3. TypeScript typecheck for teacher-web,
 4. backend syntax checks in server.
 

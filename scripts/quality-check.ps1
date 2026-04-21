@@ -18,7 +18,7 @@ function Invoke-Step {
 }
 
 Invoke-Step "[1/4] Boundary checks" $root "npm run boundaries:check"
-Invoke-Step "[2/4] Student typecheck" "$root\student-mobile" "npm run typecheck"
+Invoke-Step "[2/4] Student mobile validation" "$root\student-mobile" "npm run validate:mobile"
 Invoke-Step "[3/4] Teacher typecheck" "$root\teacher-web" "npm run typecheck"
 Invoke-Step "[4/4] Server syntax checks" "$root\server" "npm run check"
 

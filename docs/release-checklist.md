@@ -47,10 +47,13 @@
   - eas.json
   - .env with EXPO_PUBLIC_API_URL
 - Build commands:
-  - npx eas build --platform android --profile preview
-  - npx eas build --platform ios --profile preview
-  - npx eas build --platform android --profile production
-  - npx eas build --platform ios --profile production
+  - npm run build:android:preview
+  - npm run build:ios:preview
+  - npm run build:android:production
+  - npm run build:ios:production
+- Each build script runs student-mobile validation first:
+  - TypeScript typecheck
+  - Expo doctor
 - Submit channels:
   - Android: Play Console Internal testing first
   - iOS: TestFlight first

@@ -14,7 +14,7 @@ import { theme } from 'src/styles/theme';
 import { getQuiz, getAttemptStatusByUserId, submitAttemptByUserId } from 'src/store/quizzes';
 import { markLessonCompletedByUserId } from 'src/services/api';
 import { ROUTES } from 'src/types/navigation';
-import { Quiz } from 'src/types/Quiz';
+import { AttemptAnswer, Quiz } from 'src/types/Quiz';
 import { useAuth } from 'src/store/AuthContext';
 import { useLanguage } from 'src/store/LanguageContext';
 
@@ -22,6 +22,19 @@ type QuizScreenProps = {
   navigation: any;
   route: any;
 };
+
+function normalizeQuizPayload(quiz: Quiz): Quiz {
+  return {
+    ...quiz,
+    questions: Array.isArray(quiz.questions)
+      ? quiz.questions.map((question) => ({
+          ...question,
+          answers: Array.isArray(question.answers) ? question.answers : [],
+        }))
+      : [],
+    tiles: Array.isArray(quiz.tiles) ? quiz.tiles : [],
+  };
+}
 
 export default function QuizScreen({ navigation, route }: QuizScreenProps) {
   const { quizId, lessonId, courseId, moduleId } = route.params;
@@ -42,7 +55,7 @@ export default function QuizScreen({ navigation, route }: QuizScreenProps) {
         setLoading(true);
         const data = await getQuiz(quizId);
         console.log('📝 Quiz loaded:', data);
-        setQuiz(data);
+        setQuiz(normalizeQuizPayload(data));
 
         if (userId) {
           try {
@@ -103,6 +116,7 @@ export default function QuizScreen({ navigation, route }: QuizScreenProps) {
   }
 
   const currentQuestion = quiz.questions[currentQuestionIndex];
+  const currentQuestionAnswers = Array.isArray(currentQuestion?.answers) ? currentQuestion.answers : [];
 
   const isMultiSelectQuestion = React.useCallback((question: Quiz['questions'][number]) => {
     const correctCount = (question.answers || []).filter((answer) => Boolean(answer.is_correct)).length;
@@ -110,6 +124,7 @@ export default function QuizScreen({ navigation, route }: QuizScreenProps) {
   }, []);
 
   const handleSelectAnswer = (answerId: number) => {
+    if (!currentQuestion) return;
     const isMultiSelect = isMultiSelectQuestion(currentQuestion);
 
     setSelectedAnswers((prev) => {
@@ -131,6 +146,11 @@ export default function QuizScreen({ navigation, route }: QuizScreenProps) {
   };
 
   const handleNext = async () => {
+    if (!currentQuestion) {
+      Alert.alert(t('commonOk'), t('quizNotFound'));
+      return;
+    }
+
     if (!(selectedAnswers[currentQuestion.id] || []).length) {
       Alert.alert(t('quizAttentionTitle'), t('quizSelectAnswer'));
       return;
@@ -170,7 +190,7 @@ export default function QuizScreen({ navigation, route }: QuizScreenProps) {
     try {
       setSubmitting(true);
       const localScore = calculateScore();
-      const payload = quiz.questions.flatMap((question) => {
+      const payload: AttemptAnswer[] = quiz.questions.flatMap((question): AttemptAnswer[] => {
         const selectedIds = selectedAnswers[question.id] || [];
         if (!selectedIds.length) {
           return [{ questionId: question.id, answerId: null }];
@@ -243,7 +263,7 @@ export default function QuizScreen({ navigation, route }: QuizScreenProps) {
 
   const percentage = Math.round((score / quiz!.questions.length) * 100);
   const passed = percentage >= 70;
-  const currentIsMultiSelect = isMultiSelectQuestion(currentQuestion);
+  const currentIsMultiSelect = currentQuestion ? isMultiSelectQuestion(currentQuestion) : false;
 
   if (showResult) {
     return (
@@ -322,15 +342,15 @@ export default function QuizScreen({ navigation, route }: QuizScreenProps) {
             </Text>
           </View>
 
-          <Text style={styles.questionText}>{currentQuestion.text}</Text>
+          <Text style={styles.questionText}>{currentQuestion?.text || t('quizNotFound')}</Text>
 
           {currentIsMultiSelect && (
             <Text style={styles.multiHint}>Môžeš vybrať viac odpovedí</Text>
           )}
 
           <View style={styles.optionsContainer}>
-            {currentQuestion.answers.map((answer) => {
-              const isSelected = (selectedAnswers[currentQuestion.id] || []).includes(answer.id);
+            {currentQuestionAnswers.length > 0 ? currentQuestionAnswers.map((answer) => {
+              const isSelected = currentQuestion ? (selectedAnswers[currentQuestion.id] || []).includes(answer.id) : false;
               return (
                 <TouchableOpacity
                   key={answer.id}
@@ -362,7 +382,11 @@ export default function QuizScreen({ navigation, route }: QuizScreenProps) {
                   </Text>
                 </TouchableOpacity>
               );
-            })}
+            }) : (
+              <View style={styles.emptyAnswersContainer}>
+                <Text style={styles.emptyAnswersText}>{t('quizNotFound')}</Text>
+              </View>
+            )}
           </View>
         </View>
 
@@ -410,6 +434,15 @@ const styles = StyleSheet.create({
     color: theme.colors.textSecondary,
     textAlign: 'center',
     marginBottom: theme.spacing.lg,
+  },
+  emptyAnswersContainer: {
+    paddingVertical: theme.spacing.lg,
+    alignItems: 'center',
+  },
+  emptyAnswersText: {
+    ...theme.typography.body,
+    color: theme.colors.textSecondary,
+    textAlign: 'center',
   },
   backButton: {
     backgroundColor: theme.colors.primary,
