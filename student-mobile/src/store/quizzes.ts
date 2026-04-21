@@ -1,5 +1,5 @@
 import { Quiz, Question, Answer, QuizTile, AttemptResult, AttemptAnswer, AttemptStatus } from 'src/types/Quiz';
-import { getApiUrl } from 'src/services/api';
+import { apiJson, getApiUrl } from 'src/services/api';
 import { logFail, logSuccess } from 'src/utils/actionLogger';
 
 // Reuse resolved API URL (handles Expo device host fallback).
@@ -22,13 +22,9 @@ export const listQuizzes = async (courseId: string | number): Promise<Quiz[]> =>
 
 export const getQuiz = async (id: string | number): Promise<Quiz> => {
   try {
-    const res = await fetch(`${API_URL}/quizzes/${id}`);
-    if (!res.ok) {
-      logFail('GET_QUIZ');
-      throw new Error(`HTTP ${res.status}`);
-    }
+    const data = await apiJson<Quiz>(`/quizzes/${id}`);
     logSuccess('GET_QUIZ');
-    return res.json();
+    return data;
   } catch (error) {
     logFail('GET_QUIZ');
     throw error;
@@ -270,23 +266,13 @@ export const submitAttempt = async (
   answers: AttemptAnswer[]
 ): Promise<AttemptResult> => {
   try {
-    const res = await fetch(`${API_URL}/quizzes/${quizId}/attempts`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId, answers })
-    });
-    if (!res.ok) {
-      logFail('SUBMIT_ATTEMPT');
-      let errorMessage = `HTTP ${res.status}`;
-      try {
-        const body = await res.json();
-        errorMessage = body?.error || errorMessage;
-      } catch (_e) {
-      }
-      throw new Error(errorMessage);
-    }
+    const data = await apiJson<AttemptResult>(
+      `/quizzes/${quizId}/attempts`,
+      { method: 'POST' },
+      { userId, answers }
+    );
     logSuccess('SUBMIT_ATTEMPT');
-    return res.json();
+    return data;
   } catch (error) {
     logFail('SUBMIT_ATTEMPT');
     throw error;
@@ -298,13 +284,9 @@ export const getAttemptStatus = async (
   userId: number
 ): Promise<AttemptStatus> => {
   try {
-    const res = await fetch(`${API_URL}/quizzes/${quizId}/attempts/user/${userId}`);
-    if (!res.ok) {
-      logFail('GET_ATTEMPT_STATUS', `status=${res.status}; api=${API_URL}`);
-      throw new Error(`HTTP ${res.status}`);
-    }
+    const data = await apiJson<AttemptStatus>(`/quizzes/${quizId}/attempts/user/${userId}`);
     logSuccess('GET_ATTEMPT_STATUS');
-    return res.json();
+    return data;
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     logFail('GET_ATTEMPT_STATUS', `api=${API_URL}; error=${message}`);

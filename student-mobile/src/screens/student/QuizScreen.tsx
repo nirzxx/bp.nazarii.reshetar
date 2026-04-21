@@ -31,7 +31,7 @@ export default function QuizScreen({ navigation, route }: QuizScreenProps) {
   const [loading, setLoading] = React.useState(true);
   const [submitting, setSubmitting] = React.useState(false);
   const [currentQuestionIndex, setCurrentQuestionIndex] = React.useState(0);
-  const [selectedAnswers, setSelectedAnswers] = React.useState<{ [key: number]: number }>({});
+  const [selectedAnswers, setSelectedAnswers] = React.useState<{ [key: number]: number[] }>({});
   const [showResult, setShowResult] = React.useState(false);
   const [score, setScore] = React.useState(0);
   const [alreadyCompleted, setAlreadyCompleted] = React.useState(false);
@@ -45,11 +45,15 @@ export default function QuizScreen({ navigation, route }: QuizScreenProps) {
         setQuiz(data);
 
         if (userId) {
-          const status = await getAttemptStatusByUserId(Number(quizId), userId);
-          if (status.completed) {
-            setAlreadyCompleted(true);
-            setScore(status.score || 0);
-            setShowResult(true);
+          try {
+            const status = await getAttemptStatusByUserId(Number(quizId), userId);
+            if (status.completed) {
+              setAlreadyCompleted(true);
+              setScore(status.score || 0);
+              setShowResult(true);
+            }
+          } catch (statusError) {
+            console.log('⚠️ Failed to load quiz attempt status:', statusError);
           }
         }
       } catch (err) {
@@ -100,15 +104,34 @@ export default function QuizScreen({ navigation, route }: QuizScreenProps) {
 
   const currentQuestion = quiz.questions[currentQuestionIndex];
 
+  const isMultiSelectQuestion = React.useCallback((question: Quiz['questions'][number]) => {
+    const correctCount = (question.answers || []).filter((answer) => Boolean(answer.is_correct)).length;
+    return correctCount > 1;
+  }, []);
+
   const handleSelectAnswer = (answerId: number) => {
-    setSelectedAnswers({
-      ...selectedAnswers,
-      [currentQuestion.id]: answerId,
+    const isMultiSelect = isMultiSelectQuestion(currentQuestion);
+
+    setSelectedAnswers((prev) => {
+      const current = prev[currentQuestion.id] || [];
+
+      if (isMultiSelect) {
+        const exists = current.includes(answerId);
+        return {
+          ...prev,
+          [currentQuestion.id]: exists ? current.filter((id) => id !== answerId) : [...current, answerId],
+        };
+      }
+
+      return {
+        ...prev,
+        [currentQuestion.id]: current[0] === answerId ? [] : [answerId],
+      };
     });
   };
 
   const handleNext = async () => {
-    if (!selectedAnswers[currentQuestion.id]) {
+    if (!(selectedAnswers[currentQuestion.id] || []).length) {
       Alert.alert(t('quizAttentionTitle'), t('quizSelectAnswer'));
       return;
     }
@@ -123,9 +146,15 @@ export default function QuizScreen({ navigation, route }: QuizScreenProps) {
   const calculateScore = () => {
     let correct = 0;
     quiz!.questions.forEach((question) => {
-      const selectedAnswerId = selectedAnswers[question.id];
-      const selectedAnswer = question.answers.find(ans => ans.id === selectedAnswerId);
-      if (selectedAnswer?.is_correct) {
+      const selectedIds = selectedAnswers[question.id] || [];
+      const correctIds = (question.answers || [])
+        .filter((answer) => Boolean(answer.is_correct))
+        .map((answer) => answer.id);
+
+      if (
+        selectedIds.length === correctIds.length &&
+        correctIds.every((id) => selectedIds.includes(id))
+      ) {
         correct++;
       }
     });
@@ -141,10 +170,13 @@ export default function QuizScreen({ navigation, route }: QuizScreenProps) {
     try {
       setSubmitting(true);
       const localScore = calculateScore();
-      const payload = quiz.questions.map((question) => ({
-        questionId: question.id,
-        answerId: selectedAnswers[question.id] ?? null,
-      }));
+      const payload = quiz.questions.flatMap((question) => {
+        const selectedIds = selectedAnswers[question.id] || [];
+        if (!selectedIds.length) {
+          return [{ questionId: question.id, answerId: null }];
+        }
+        return selectedIds.map((answerId) => ({ questionId: question.id, answerId }));
+      });
 
       const result = await submitAttemptByUserId(Number(quiz.id), userId, payload);
       
@@ -211,6 +243,7 @@ export default function QuizScreen({ navigation, route }: QuizScreenProps) {
 
   const percentage = Math.round((score / quiz!.questions.length) * 100);
   const passed = percentage >= 70;
+  const currentIsMultiSelect = isMultiSelectQuestion(currentQuestion);
 
   if (showResult) {
     return (
@@ -291,9 +324,13 @@ export default function QuizScreen({ navigation, route }: QuizScreenProps) {
 
           <Text style={styles.questionText}>{currentQuestion.text}</Text>
 
+          {currentIsMultiSelect && (
+            <Text style={styles.multiHint}>Môžeš vybrať viac odpovedí</Text>
+          )}
+
           <View style={styles.optionsContainer}>
             {currentQuestion.answers.map((answer) => {
-              const isSelected = selectedAnswers[currentQuestion.id] === answer.id;
+              const isSelected = (selectedAnswers[currentQuestion.id] || []).includes(answer.id);
               return (
                 <TouchableOpacity
                   key={answer.id}
@@ -301,9 +338,18 @@ export default function QuizScreen({ navigation, route }: QuizScreenProps) {
                   onPress={() => handleSelectAnswer(answer.id)}
                   activeOpacity={0.7}
                 >
-                  <View style={[styles.optionRadio, isSelected && styles.selectedRadio]}>
+                  <View
+                    style={[
+                      currentIsMultiSelect ? styles.optionCheckbox : styles.optionRadio,
+                      isSelected && (currentIsMultiSelect ? styles.selectedCheckbox : styles.selectedRadio),
+                    ]}
+                  >
                     {isSelected && (
-                      <View style={styles.radioDot} />
+                      currentIsMultiSelect ? (
+                        <Ionicons name="checkmark" size={14} color={theme.colors.primary} />
+                      ) : (
+                        <View style={styles.radioDot} />
+                      )
                     )}
                   </View>
                   <Text
@@ -449,11 +495,30 @@ const styles = StyleSheet.create({
   selectedRadio: {
     borderColor: theme.colors.primary,
   },
+  optionCheckbox: {
+    width: 24,
+    height: 24,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: theme.colors.border,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: theme.spacing.md,
+  },
+  selectedCheckbox: {
+    borderColor: theme.colors.primary,
+    backgroundColor: `${theme.colors.primary}10`,
+  },
   radioDot: {
     width: 12,
     height: 12,
     borderRadius: 6,
     backgroundColor: theme.colors.primary,
+  },
+  multiHint: {
+    fontSize: theme.typography.caption.fontSize,
+    color: theme.colors.textSecondary,
+    marginBottom: theme.spacing.md,
   },
   optionText: {
     fontSize: theme.typography.body.fontSize,
