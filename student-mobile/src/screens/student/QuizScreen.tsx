@@ -24,15 +24,25 @@ type QuizScreenProps = {
 };
 
 function normalizeQuizPayload(quiz: Quiz): Quiz {
+  const questions = Array.isArray(quiz?.questions)
+    ? quiz.questions
+        .filter((question: any) => question && typeof question === 'object' && question.id != null)
+        .map((question: any) => ({
+          ...question,
+          answers: Array.isArray(question.answers)
+            ? question.answers.filter((answer: any) => answer && typeof answer === 'object' && answer.id != null)
+            : [],
+        }))
+    : [];
+
+  const tiles = Array.isArray(quiz?.tiles)
+    ? quiz.tiles.filter((tile: any) => tile && typeof tile === 'object' && tile.id != null)
+    : [];
+
   return {
     ...quiz,
-    questions: Array.isArray(quiz.questions)
-      ? quiz.questions.map((question) => ({
-          ...question,
-          answers: Array.isArray(question.answers) ? question.answers : [],
-        }))
-      : [],
-    tiles: Array.isArray(quiz.tiles) ? quiz.tiles : [],
+    questions,
+    tiles,
   };
 }
 
@@ -350,12 +360,14 @@ export default function QuizScreen({ navigation, route }: QuizScreenProps) {
 
           <View style={styles.optionsContainer}>
             {currentQuestionAnswers.length > 0 ? currentQuestionAnswers.map((answer) => {
-              const isSelected = currentQuestion ? (selectedAnswers[currentQuestion.id] || []).includes(answer.id) : false;
+              const answerId = Number((answer as any)?.id);
+              if (!Number.isFinite(answerId)) return null;
+              const isSelected = currentQuestion ? (selectedAnswers[currentQuestion.id] || []).includes(answerId) : false;
               return (
                 <TouchableOpacity
-                  key={answer.id}
+                  key={String(answerId)}
                   style={[styles.option, isSelected && styles.selectedOption]}
-                  onPress={() => handleSelectAnswer(answer.id)}
+                  onPress={() => handleSelectAnswer(answerId)}
                   activeOpacity={0.7}
                 >
                   <View
@@ -378,7 +390,7 @@ export default function QuizScreen({ navigation, route }: QuizScreenProps) {
                       isSelected && styles.selectedOptionText,
                     ]}
                   >
-                    {answer.text}
+                    {String((answer as any)?.text ?? '')}
                   </Text>
                 </TouchableOpacity>
               );

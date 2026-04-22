@@ -5,6 +5,29 @@ import { getQuiz, getAttemptStatusByUserId, submitAttemptByUserId } from 'src/st
 import { useAuth } from 'src/store/AuthContext';
 import { theme } from 'src/styles/theme';
 
+function normalizeQuizPayload(quiz: Quiz): Quiz {
+  const questions = Array.isArray(quiz?.questions)
+    ? quiz.questions
+        .filter((question: any) => question && typeof question === 'object' && question.id != null)
+        .map((question: any) => ({
+          ...question,
+          answers: Array.isArray(question.answers)
+            ? question.answers.filter((answer: any) => answer && typeof answer === 'object' && answer.id != null)
+            : [],
+        }))
+    : [];
+
+  const tiles = Array.isArray(quiz?.tiles)
+    ? quiz.tiles.filter((tile: any) => tile && typeof tile === 'object' && tile.id != null)
+    : [];
+
+  return {
+    ...quiz,
+    questions,
+    tiles,
+  };
+}
+
 export function QuizPlayer({ quizId, onSubmitted }: { quizId: number; onSubmitted?: (result: { score: number; total: number }) => void }) {
   const [quiz, setQuiz] = React.useState<Quiz | null>(null);
   const [answers, setAnswers] = React.useState<Record<number, number | null>>({});
@@ -22,9 +45,10 @@ export function QuizPlayer({ quizId, onSubmitted }: { quizId: number; onSubmitte
         setError(null);
         const q = await getQuiz(quizId);
         if (q && q.id) {
-          setQuiz(q);
+          const normalizedQuiz = normalizeQuizPayload(q);
+          setQuiz(normalizedQuiz);
           if (userId) {
-            const status = await getAttemptStatusByUserId(Number(q.id), userId);
+            const status = await getAttemptStatusByUserId(Number(normalizedQuiz.id), userId);
             if (status.completed) {
               setSubmitted(true);
               setAlreadyCompleted(true);
@@ -137,7 +161,7 @@ export function QuizPlayer({ quizId, onSubmitted }: { quizId: number; onSubmitte
   const tiles = quiz.tiles || [];
 
   // If there are tiles with questions - show via tiles, otherwise show questions directly
-  const hasTilesWithQuestions = tiles.some(t => t.type === 'question' && t.question_id);
+  const hasTilesWithQuestions = tiles.some((t: any) => t?.type === 'question' && t?.question_id);
 
   const renderQuestion = (question: any) => (
     <View key={question.id} style={styles.questionCard}>
@@ -196,14 +220,18 @@ export function QuizPlayer({ quizId, onSubmitted }: { quizId: number; onSubmitte
         {hasTilesWithQuestions ? (
           // Tiles mode - show content in tiles order
           tiles.map((t: QuizTile) => (
-            <View key={t.id} style={styles.tileCard}>
+            <View key={String(t.id)} style={styles.tileCard}>
               {t.type === 'text' && (
                 <Text style={styles.textBlock}>{t.text_content}</Text>
               )}
               {t.type === 'video' && t.video_url && (
                 <TouchableOpacity 
                   style={styles.videoLink}
-                  onPress={() => Linking.openURL(t.video_url!)}
+                  onPress={() => {
+                    Linking.openURL(t.video_url!).catch(() => {
+                      setError('Failed to open video link');
+                    });
+                  }}
                   activeOpacity={0.7}
                 >
                   <Text style={styles.videoIcon}>▶️</Text>
