@@ -5,6 +5,29 @@ import { getQuiz, getAttemptStatusByUserId, submitAttemptByUserId } from 'src/st
 import { useAuth } from 'src/store/AuthContext';
 import { theme } from 'src/styles/theme';
 
+function toDisplayText(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (Array.isArray(value)) {
+    return value.map((item) => (typeof item === 'string' ? item : String(item))).join('\n');
+  }
+  if (value && typeof value === 'object') {
+    try {
+      return JSON.stringify(value);
+    } catch {
+      return '';
+    }
+  }
+  return '';
+}
+
+function normalizeTileType(value: unknown): QuizTile['type'] | null {
+  if (value === 'text' || value === 'video' || value === 'question') {
+    return value;
+  }
+  return null;
+}
+
 function normalizeQuizPayload(quiz: Quiz): Quiz {
   const questions = Array.isArray(quiz?.questions)
     ? quiz.questions
@@ -18,11 +41,27 @@ function normalizeQuizPayload(quiz: Quiz): Quiz {
     : [];
 
   const tiles = Array.isArray(quiz?.tiles)
-    ? quiz.tiles.filter((tile: any) => tile && typeof tile === 'object' && tile.id != null)
+    ? quiz.tiles
+        .filter((tile: any) => tile && typeof tile === 'object' && tile.id != null)
+        .map((tile: any) => {
+          const normalizedType = normalizeTileType(tile.type);
+          if (!normalizedType) return null;
+
+          const questionId = Number(tile.question_id);
+          return {
+            ...tile,
+            type: normalizedType,
+            text_content: toDisplayText(tile.text_content),
+            video_url: typeof tile.video_url === 'string' ? tile.video_url.trim() : '',
+            question_id: Number.isFinite(questionId) && questionId > 0 ? questionId : null,
+          };
+        })
+        .filter((tile): tile is QuizTile => Boolean(tile))
     : [];
 
   return {
     ...quiz,
+    title: toDisplayText(quiz?.title),
     questions,
     tiles,
   };
@@ -159,9 +198,15 @@ export function QuizPlayer({ quizId, onSubmitted }: { quizId: number; onSubmitte
 
   const questions = quiz.questions || [];
   const tiles = quiz.tiles || [];
+  const qById: Record<number, any> = {};
+  questions.forEach(q => { qById[q.id] = q; });
 
-  // If there are tiles with questions - show via tiles, otherwise show questions directly
-  const hasTilesWithQuestions = tiles.some((t: any) => t?.type === 'question' && t?.question_id);
+  // If there are tiles with linked questions - show via tiles, otherwise show questions directly
+  const hasTilesWithQuestions = tiles.some((t: QuizTile) => {
+    if (t?.type !== 'question') return false;
+    if (!t.question_id) return false;
+    return Boolean(qById[t.question_id]);
+  });
 
   const renderQuestion = (question: any) => (
     <View key={question.id} style={styles.questionCard}>
@@ -202,9 +247,6 @@ export function QuizPlayer({ quizId, onSubmitted }: { quizId: number; onSubmitte
     </View>
   );
 
-  const qById: Record<number, any> = {};
-  questions.forEach(q => { qById[q.id] = q; });
-
   return (
     <Animated.View style={[styles.container, { opacity: fadeAnim }]}>
       <View style={styles.header}>
@@ -222,7 +264,7 @@ export function QuizPlayer({ quizId, onSubmitted }: { quizId: number; onSubmitte
           tiles.map((t: QuizTile) => (
             <View key={String(t.id)} style={styles.tileCard}>
               {t.type === 'text' && (
-                <Text style={styles.textBlock}>{t.text_content}</Text>
+                <Text style={styles.textBlock}>{toDisplayText(t.text_content)}</Text>
               )}
               {t.type === 'video' && t.video_url && (
                 <TouchableOpacity 
