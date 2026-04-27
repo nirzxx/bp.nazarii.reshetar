@@ -90,6 +90,12 @@ export default function QuizScreen({ navigation, route }: QuizScreenProps) {
   }, [quizId, t, userId]);
 
   // useLayoutEffect must come before all returns
+  // Define hooks before any conditional returns
+  const isMultiSelectQuestion = React.useCallback((question: Quiz['questions'][number]) => {
+    const correctCount = (question.answers || []).filter((answer) => Boolean(answer.is_correct)).length;
+    return correctCount > 1;
+  }, []);
+
   React.useLayoutEffect(() => {
     if (quiz) {
       navigation.setOptions({
@@ -127,11 +133,6 @@ export default function QuizScreen({ navigation, route }: QuizScreenProps) {
 
   const currentQuestion = quiz.questions[currentQuestionIndex];
   const currentQuestionAnswers = Array.isArray(currentQuestion?.answers) ? currentQuestion.answers : [];
-
-  const isMultiSelectQuestion = React.useCallback((question: Quiz['questions'][number]) => {
-    const correctCount = (question.answers || []).filter((answer) => Boolean(answer.is_correct)).length;
-    return correctCount > 1;
-  }, []);
 
   const handleSelectAnswer = (answerId: number) => {
     if (!currentQuestion) return;
