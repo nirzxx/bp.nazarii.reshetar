@@ -178,6 +178,27 @@ export async function apiJson<T>(path: string, options: RequestInit = {}, body?:
 
     const text = await response.text();
     logSuccess(action);
+    
+    // 🔍 Enhanced diagnostics for quiz loading
+    if (path.includes('/quizzes/') && !path.includes('/attempts') && method === 'GET') {
+      try {
+        const parsed = text ? (JSON.parse(text) as T) : (undefined as unknown as T);
+        const quizData = parsed as any;
+        console.log(`🔍 API RESPONSE [${path}]: status=${response.status}`);
+        console.log(`  - quiz.id: ${quizData?.id}`);
+        console.log(`  - quiz.title: ${quizData?.title}`);
+        console.log(`  - quiz.questions: ${Array.isArray(quizData?.questions) ? quizData.questions.length : 'NOT_ARRAY'}`);
+        console.log(`  - quiz.tiles: ${Array.isArray(quizData?.tiles) ? quizData.tiles.length : 'NOT_ARRAY'}`);
+        if (Array.isArray(quizData?.tiles) && quizData.tiles.length > 0) {
+          console.log(`  - tile types: ${quizData.tiles.map((t: any) => t.type).join(', ')}`);
+          console.log(`  - first tile: id=${quizData.tiles[0].id}, type=${quizData.tiles[0].type}, has_question_id=${!!quizData.tiles[0].question_id}`);
+        }
+        return parsed;
+      } catch (e) {
+        console.log(`🔍 API RESPONSE [${path}]: Failed to parse or log (${(e as Error).message})`);
+      }
+    }
+    
     return text ? (JSON.parse(text) as T) : (undefined as unknown as T);
   } catch (error) {
     logFail(action);

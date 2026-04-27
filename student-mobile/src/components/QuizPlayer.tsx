@@ -82,9 +82,24 @@ export function QuizPlayer({ quizId, onSubmitted }: { quizId: number; onSubmitte
     (async () => {
       try {
         setError(null);
+        console.log('🎯 QuizPlayer: LOADING quiz id=' + quizId);
         const q = await getQuiz(quizId);
+        console.log('🎯 QuizPlayer: Raw quiz received:', {
+          id: q?.id,
+          title: q?.title,
+          hasQuestions: !!q?.questions,
+          questionCount: Array.isArray(q?.questions) ? q.questions.length : 'not_array',
+          hasTiles: !!q?.tiles,
+          tileCount: Array.isArray(q?.tiles) ? q.tiles.length : 'not_array',
+        });
         if (q && q.id) {
           const normalizedQuiz = normalizeQuizPayload(q);
+          console.log('🎯 QuizPlayer: NORMALIZED - tiles:', normalizedQuiz.tiles?.length || 0, 'questions:', normalizedQuiz.questions?.length || 0);
+          if (normalizedQuiz.tiles?.length) {
+            normalizedQuiz.tiles.forEach((t, i) => {
+              console.log(`  tile[${i}]: id=${t.id}, type=${t.type}, qId=${t.question_id}, hasText=${!!t.text_content}, hasVideo=${!!t.video_url}`);
+            });
+          }
           setQuiz(normalizedQuiz);
           if (userId) {
             const status = await getAttemptStatusByUserId(Number(normalizedQuiz.id), userId);
@@ -208,6 +223,14 @@ export function QuizPlayer({ quizId, onSubmitted }: { quizId: number; onSubmitte
     return Boolean(qById[t.question_id]);
   });
 
+  console.log('🎯 QuizPlayer: RENDER DECISION', {
+    hasTilesWithQuestions,
+    tilesCount: tiles.length,
+    questionsCount: questions.length,
+    tileTypes: tiles.map(t => t.type),
+    tileQuestionLinks: tiles.map(t => ({ id: t.id, type: t.type, qId: t.question_id, exists: Boolean(qById[t.question_id]) })),
+  });
+
   const renderQuestion = (question: any) => (
     <View key={question.id} style={styles.questionCard}>
       <View style={styles.questionHeader}>
@@ -261,8 +284,11 @@ export function QuizPlayer({ quizId, onSubmitted }: { quizId: number; onSubmitte
       >
         {hasTilesWithQuestions ? (
           // Tiles mode - show content in tiles order
-          tiles.map((t: QuizTile) => (
-            <View key={String(t.id)} style={styles.tileCard}>
+          <View>
+            {tiles.map((t: QuizTile) => {
+              console.log('🎯 QuizPlayer: RENDER TILE id=' + t.id + ' type=' + t.type + ' hasQuestion=' + !!qById[t.question_id]);
+              return (
+                <View key={String(t.id)} style={styles.tileCard}>
               {t.type === 'text' && (
                 <Text style={styles.textBlock}>{toDisplayText(t.text_content)}</Text>
               )}
@@ -317,17 +343,22 @@ export function QuizPlayer({ quizId, onSubmitted }: { quizId: number; onSubmitte
                 </View>
               )}
             </View>
-          ))
+              );
+            })}
+          </View>
         ) : (
           // Mode without tiles - show questions directly
-          questions.length > 0 ? (
-            questions.map(renderQuestion)
-          ) : (
-            <View style={styles.emptyContainer}>
-              <Text style={styles.emptyIcon}>📝</Text>
-              <Text style={styles.emptyText}>No questions in this quiz</Text>
-            </View>
-          )
+          <View style={{ backgroundColor: 'rgba(0,0,255,0.05)', padding: 8 }}>
+            <Text style={{ fontSize: 10, color: '#999', marginBottom: 8 }}>DEBUG: Questions Mode ({questions.length} questions)</Text>
+            {questions.length > 0 ? (
+              questions.map(renderQuestion)
+            ) : (
+              <View style={styles.emptyContainer}>
+                <Text style={styles.emptyIcon}>📝</Text>
+                <Text style={styles.emptyText}>No questions in this quiz</Text>
+              </View>
+            )}
+          </View>
         )}
       </ScrollView>
       
@@ -385,10 +416,11 @@ const styles = StyleSheet.create({
   
   // Scroll View
   scrollView: {
-    maxHeight: 600,
+    flex: 1,
   },
   scrollContent: {
     gap: theme.spacing.lg,
+    paddingBottom: theme.spacing.xl,
   },
   
   // Cards
