@@ -228,7 +228,7 @@ export function QuizPlayer({ quizId, onSubmitted }: { quizId: number; onSubmitte
     tilesCount: tiles.length,
     questionsCount: questions.length,
     tileTypes: tiles.map(t => t.type),
-    tileQuestionLinks: tiles.map(t => ({ id: t.id, type: t.type, qId: t.question_id, exists: Boolean(qById[t.question_id]) })),
+    tileQuestionLinks: tiles.map(t => ({ id: t.id, type: t.type, qId: t.question_id, exists: t.question_id ? Boolean(qById[t.question_id]) : false })),
   });
 
   const renderQuestion = (question: any) => (
@@ -286,7 +286,7 @@ export function QuizPlayer({ quizId, onSubmitted }: { quizId: number; onSubmitte
           // Tiles mode - show content in tiles order
           <View>
             {tiles.map((t: QuizTile) => {
-              console.log('🎯 QuizPlayer: RENDER TILE id=' + t.id + ' type=' + t.type + ' hasQuestion=' + !!qById[t.question_id]);
+              console.log('🎯 QuizPlayer: RENDER TILE id=' + t.id + ' type=' + t.type + ' hasQuestion=' + !!(t.question_id && qById[t.question_id]));
               return (
                 <View key={String(t.id)} style={styles.tileCard}>
               {t.type === 'text' && (
