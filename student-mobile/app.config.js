@@ -15,7 +15,7 @@ module.exports = {
       appEnv: APP_ENV,
       apiUrl: API_URL,
       eas: {
-        projectId: '8c148b1d-4990-4520-826a-3261ce30c69e'
+        projectId: '9ff7e39d-97d6-4473-a02d-72aa53823aeb'
       }
     }
   }

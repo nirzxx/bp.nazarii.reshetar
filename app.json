@@ -1,0 +1,12 @@
+{
+  "expo": {
+    "extra": {
+      "eas": {
+        "projectId": "9ff7e39d-97d6-4473-a02d-72aa53823aeb"
+      }
+    },
+    "android": {
+      "package": "com.techelearn.student.dev"
+    }
+  }
+}
